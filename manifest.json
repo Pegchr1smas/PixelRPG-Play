@@ -1,0 +1,16 @@
+{
+ "name": "픽셀 RPG",
+ "short_name": "픽셀 RPG",
+ "start_url": ".",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#14121f",
+ "theme_color": "#14121f",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  }
+ ]
+}

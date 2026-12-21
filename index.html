@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="theme-color" content="#14121f">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.png">
+  <title>픽셀 RPG v0.32</title>
+  <meta name="claude:search" content="A playable pixel-art 2D side-scrolling action RPG with real-time co-op rooms, save slots, five classes, player levels and auto-hunt, across sixteen regions with walled boss arenas: run, dodge-roll, jump platforms and fight with swords, daggers, axes, spears or bows. Collect gear in six rarities up to mythic, merge three into the next rarity, enhance, awaken dragon-scale gear into a rainbow holy ore, and enchant weapons with fire, poison, lightning or ice. Big game screen with a slide-out inventory drawer, chiptune music and a developer mode.">
+  <!-- 한글 픽셀 폰트 (인터넷이 없으면 기본 폰트로 표시돼요) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- v0.25.9: 게임이 안 뜨는 기기에서 원인을 화면에 보여줘요 (오래된 폰도 읽히게 옛날 문법으로) -->
+  <div id="boot-msg" style="position:fixed;left:0;right:0;top:0;z-index:9999;background:#1a1c2c;color:#ffe14d;font:14px/1.6 sans-serif;padding:14px;text-align:center">게임 불러오는 중...</div>
+  <script>
+  (function () {
+    var errs = window.__bootErrs = [];
+    function show() {
+      if (window.__booted) return;
+      var d = document.getElementById('boot-msg'); if (!d) return;
+      var ua = navigator.userAgent || '';
+      var inApp = /KAKAOTALK|Instagram|FBAN|FBAV|NAVER|Line\/|DaumApps|everytimeApp|; wv\)/i.test(ua);
+      d.style.color = '#fff';
+      d.innerHTML = '<b style="color:#ff7a7a">게임을 불러오지 못했어요</b><br>' +
+        (inApp ? '카카오톡·인스타 같은 <b>앱 안에서 열었어요.</b> 오른쪽 위(또는 아래) 메뉴 → <b>다른 브라우저로 열기</b>(크롬·사파리·삼성 인터넷)로 열어 보세요.<br>' :
+          '브라우저(크롬·사파리·삼성 인터넷)를 <b>최신으로 업데이트</b>하거나 다른 브라우저로 열어 보세요.<br>') +
+        '안 되면 이 화면을 캡처해서 보내 주세요.<br><small style="color:#8a82a6;word-break:break-all">' +
+        (errs.length ? errs.slice(0, 3).map(function (x) { return String(x).replace(/</g, '&lt;'); }).join('<br>') + '<br>' : '오류 없음 · 시간 초과<br>') + ua.replace(/</g, '&lt;') + '</small>';
+    }
+    window.addEventListener('error', function (e) { if (e && e.message && errs.length < 5) { errs.push(e.message + ' @' + String(e.filename || '').split('/').pop() + ':' + e.lineno); setTimeout(show, 1500); } });
+    window.addEventListener('unhandledrejection', function (e) { errs.push('promise: ' + (e && e.reason && (e.reason.message || e.reason))); });
+    setTimeout(show, 10000);
+  })();
+  </script>
+  <div id="app">
+    <header>
+      <div class="logo">PIXEL<span>RPG</span><em id="version"></em></div>
+      <div class="res">
+        <div class="pill"><i class="coin"></i><span id="gold">0</span></div>
+        <div class="pill gem-pill" title="젬 (상인 → 젬 상점)">💎 <span id="gems">0</span></div>
+        <div class="pill"><i class="sword"></i>전투력 <span id="power">0</span></div>
+        <button id="btn-mail" class="small mail-btn" style="display:none">우편</button>
+        <button id="btn-multi" class="small multi">멀티</button>
+        <button id="btn-bag" class="small">가방 <small>I</small></button>
+        <button id="btn-full" class="ghost small">전체화면 <small>F</small></button>
+        <button id="btn-settings" class="ghost small">설정</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="battle-wrap">
+        <canvas id="battle" width="960" height="540" tabindex="0"></canvas>
+        <div id="tut-box" class="tut-box hide"></div>
+        <div id="title-screen">
+          <div class="t-logo">PIXEL<span>RPG</span></div>
+          <div class="t-ver" id="title-version"></div>
+          <button id="btn-changelog" class="ghost small t-cl">업데이트 내역</button>
+          <div id="title-body"></div>
+          <div class="t-help">소리가 나와요. 볼륨을 확인하세요!</div>
+        </div>
+      </div>
+
+      <div class="hud-bar">
+        <div class="skills" id="skills"></div>
+        <div class="scene-ctrl" id="scene-ctrl"></div>
+      </div>
+
+      <div class="touch">
+        <div class="pad pad-l">
+          <button data-touch="jump" class="up">▲</button>
+          <button data-touch="left">◀</button>
+          <button data-touch="down">▼</button>
+          <button data-touch="right">▶</button>
+        </div>
+        <div class="pad pad-sk">
+          <button data-touch="sk0" class="skb"><span>강타</span><i></i></button>
+          <button data-touch="sk1" class="skb"><span>검기</span><i></i></button>
+          <button data-touch="sk2" class="skb"><span>회전</span><i></i></button>
+          <button data-touch="sk3" class="skb"><span>치유</span><i></i></button>
+          <button data-touch="special" class="skb sp"><span>전용</span><i></i></button>
+          <button data-touch="potion" class="skb pot"><span>물약</span><i></i></button>
+          <button data-touch="ult" class="skb ultb"><span>필살</span><i></i></button>
+        </div>
+        <div class="pad pad-r">
+          <button data-touch="talk" class="talk">대화</button>
+          <button data-touch="bag" class="bagb">가방</button>
+          <button data-touch="run" class="run">달리기</button>
+          <button data-touch="dodge" class="dodge">회피</button>
+          <button data-touch="jump" class="jmp">점프</button>
+          <button data-touch="attack" class="atk">공격</button>
+        </div>
+      </div>
+
+      <div class="keys-help">
+        <span><b>←→</b>/<b>AD</b> 이동</span>
+        <span><b>Shift</b> 달리기</span>
+        <span><b>C</b> 회피</span>
+        <span><b>↑</b>/<b>W</b>/<b>Space</b> 점프</span>
+        <span><b>↓</b>/<b>S</b> 발판 아래로</span>
+        <span><b>J</b> 공격</span>
+        <span><b>1~4</b> 스킬 · <b>5</b> 전용 스킬</span>
+        <span><b>6</b>/<b>R</b> 필살기</span>
+        <span><b>T</b> 자동 사냥</span>
+        <span><b>Q</b> 물약</span>
+        <span><b>E</b> NPC</span>
+        <span><b>I</b> 가방</span>
+        <span><b>F</b> 전체화면</span>
+      </div>
+    </main>
+  </div>
+
+  <!-- 가방 · 합성 · 강화 등은 오른쪽에서 열리는 서랍 -->
+  <aside id="drawer" class="drawer panel">
+    <div class="drawer-head"><b>인벤토리</b><div><button id="btn-close-drawer" class="ghost small">닫기 <small>I</small></button></div></div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="bag">가방</button>
+      <button class="tab-btn" data-tab="synth">합성</button>
+      <button class="tab-btn" data-tab="enhance">강화</button>
+      <button class="tab-btn" data-tab="awaken">각성</button>
+      <button class="tab-btn" data-tab="enchant" id="tab-btn-enchant" style="display:none">인챈트</button>
+      <button class="tab-btn" data-tab="shop">상점</button>
+      <button class="tab-btn" data-tab="ach">도전</button>
+      <button class="tab-btn" data-tab="stats">정보</button>
+      <button class="tab-btn" data-tab="log">기록</button>
+      <button class="tab-btn dev" data-tab="dev" id="tab-btn-dev" style="display:none">개발</button>
+    </nav>
+
+    <section class="tab active" id="tab-bag">
+      <div class="bag-sub">
+        <button data-view="equip" class="active">장비</button>
+        <button data-view="items">소지품</button>
+      </div>
+      <div id="bag-equip">
+        <h3>장착 중</h3>
+        <div class="equip-row" id="equip-row"></div>
+        <div id="set-sum"></div>
+        <div class="bag-head">
+          <h3>장비 가방 <small id="bag-count"></small></h3>
+          <div>
+            <button id="btn-best" class="small">최고 장비 장착</button>
+            <button id="btn-sort" class="ghost small">정렬</button>
+            <button id="btn-bulk" class="ghost small">일괄 판매</button>
+          </div>
+        </div>
+        <div id="bulk-bar" style="display:none"></div>
+        <div class="grid" id="bag-grid"></div>
+        <div id="detail"></div>
+        <div class="autosell" id="autosell">
+          자동 판매:
+          <label><input type="checkbox" data-r="0"> <b class="c0">일반</b></label>
+          <label><input type="checkbox" data-r="1"> <b class="c1">고급</b></label>
+        </div>
+      </div>
+      <div id="bag-items" style="display:none">
+        <h3>소지품 <small>소모품 · 영구 아이템 · 재료</small></h3>
+        <div class="grid" id="items-grid"></div>
+        <div id="item-detail"></div>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-synth">
+      <div id="anvil-box"></div>
+      <div class="bag-head">
+        <h3>합성 <small>같은 장비 3개 → 다음 등급 (무료)</small></h3>
+        <button id="btn-synth-all" class="small">모두 합성</button>
+      </div>
+      <div class="tier-line"><b class="c0">일반</b> → <b class="c1">고급</b> → <b class="c2">희귀</b> → <b class="c3">영웅</b> → <b class="c4">전설</b> → <b class="rb">신화</b> · 재질은 그대로예요</div>
+      <div id="synth-list"></div>
+      <div class="hint">결과물은 재료 중 가장 높은 강화 단계의 절반을 물려받아요. 재료는 강화 안 된 것부터 써요.</div>
+    </section>
+
+    <section class="tab" id="tab-enhance">
+      <h3>강화할 장비</h3>
+      <div class="equip-row" id="enh-pick"></div>
+      <div class="enh-main" id="enh-main"></div>
+    </section>
+
+    <section class="tab" id="tab-awaken">
+      <h3>각성 <small>용린 장비 + 성광 조각 → 성광석 장비</small></h3>
+      <div class="equip-row" id="awaken-pick"></div>
+      <div class="enh-main" id="awaken-main"></div>
+    </section>
+
+    <section class="tab" id="tab-enchant">
+      <h3>인챈트 <small>마법부여사</small></h3>
+      <div class="equip-row" id="enchant-pick"></div>
+      <div id="enchant-main"></div>
+    </section>
+
+    <section class="tab" id="tab-shop">
+      <h3>상점</h3>
+      <div id="shop-list"></div>
+    </section>
+
+    <section class="tab" id="tab-ach"><div id="ach-list" class="ach-list"></div></section>
+    <section class="tab" id="tab-stats">
+      <div id="stats-list"></div>
+    </section>
+
+    <section class="tab" id="tab-log">
+      <div id="log-list"></div>
+    </section>
+
+    <section class="tab" id="tab-dev">
+      <h3>개발자 모드</h3>
+      <div id="dev-panel"></div>
+    </section>
+  </aside>
+
+  <div id="toast"></div>
+
+  <div id="class-modal" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b>훈련 교관 · 클래스 변경 · 스킬 각성</b><button id="btn-close-class" class="ghost small">닫기</button></div>
+      <div id="class-body"></div>
+    </div>
+  </div>
+
+  <div id="stage-modal" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b>스테이지 선택</b><button id="btn-close-stage" class="ghost small">닫기</button></div>
+      <div id="stage-body"></div>
+    </div>
+  </div>
+
+  <div id="changelog-modal" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b>업데이트 내역</b><button id="btn-close-changelog" class="ghost small">닫기</button></div>
+      <div id="changelog-body"></div>
+    </div>
+  </div>
+
+  <div id="look-modal" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b>외형 바꾸기</b><button id="btn-close-look" class="ghost small">닫기</button></div>
+      <div id="look-body"></div>
+    </div>
+  </div>
+  <div id="ctrl-modal" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b>조작 방식 고르기</b></div>
+      <div id="ctrl-body"></div>
+    </div>
+  </div>
+  <div id="rotate-tip"><div>📱↻<br>휴대폰을 <b>가로로</b> 돌려 주세요</div></div>
+  <div id="guide-modal" class="modal hide">
+    <div class="modal-box guide-box">
+      <div class="modal-head"><b>게임 가이드</b><button id="btn-close-guide" class="ghost small">닫기</button></div>
+      <nav id="guide-nav" class="guide-nav"></nav>
+      <div id="guide-body" class="guide-body"></div>
+    </div>
+  </div>
+  <div id="guide-card" class="guide-card hide"></div>
+  <div id="npc-modal" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b id="npc-title"></b><button id="btn-close-npc" class="ghost small">닫기</button></div>
+      <div id="npc-body"></div>
+    </div>
+  </div>
+  <div id="tower-modal" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b id="tower-title"></b></div>
+      <div id="tower-body"></div>
+    </div>
+  </div>
+  <div id="daily-modal" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b>오늘의 출석 보상</b></div>
+      <div id="daily-body"></div>
+    </div>
+  </div>
+  <div id="mail-modal" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b>우편함</b><button id="btn-close-mail" class="ghost small">닫기</button></div>
+      <div id="mail-body"></div>
+    </div>
+  </div>
+  <div id="multi-modal" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b>멀티 · 협동 사냥</b><button id="btn-close-multi" class="ghost small">닫기</button></div>
+      <div id="multi-body"></div>
+    </div>
+  </div>
+
+  <div id="settings" class="modal hide">
+    <div class="modal-box">
+      <div class="modal-head"><b>설정 · 게임 정보</b><button id="btn-close-settings" class="ghost small">닫기</button></div>
+      <div id="settings-body"></div>
+    </div>
+  </div>
+
+  <!-- v0.34: 제작 연출 (신의 장비 / 무한의 무기) -->
+  <div id="craft-fx" class="craft-fx hide" aria-hidden="true">
+    <div class="cf-shock"></div>
+    <div class="cf-shock cf-shock2"></div>
+    <div class="cf-rays"></div>
+    <div class="cf-stage">
+      <img id="cf-from" class="cf-from" alt="">
+      <img id="cf-to" class="cf-to" alt="">
+    </div>
+    <div class="cf-boom" id="cf-boom">콰아앙!</div>
+    <div class="cf-title" id="cf-title"></div>
+    <div class="cf-sub" id="cf-sub"></div>
+  </div>
+
+  <!-- 순서 중요: 데이터 → 그림 → 게임 -->
+  <!-- v0.19: 스토리 -->
+  <div id="story" class="story hide">
+    <div class="story-stage">
+      <div id="story-text" class="story-text"><span class="st-line"></span><span class="st-next hide">▶</span></div>
+    </div>
+    <button id="story-skip" class="story-skip">건너뛰기 ⏭</button>
+    <div class="story-hint">클릭 · Enter · Space로 다음 · Esc로 건너뛰기</div>
+  </div>
+  <div id="story-choice" class="story-choice hide">
+    <div class="sc-box"><h3>시작 스토리</h3><p>이 기기에서 이미 본 적이 있어요. 다시 볼까요?</p>
+      <div class="sc-btns"><button data-sc="watch" class="big-btn">스토리 보기</button><button data-sc="skip" class="ghost">건너뛰기</button></div></div>
+  </div>
+  <script src="js/data.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/gear.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/story.js"></script>
+  <script src="js/museum.js"></script>
+  <script src="js/passive.js"></script>
+  <script src="js/sets.js"></script>
+  <script src="js/endless.js"></script>
+  <script src="js/gems.js"></script>
+  <script src="js/multi.js"></script>
+  <script src="js/pvp.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/skills.js"></script>
+  <script src="js/rush.js"></script>
+  <script src="js/guide.js"></script>
+</body>
+</html>
