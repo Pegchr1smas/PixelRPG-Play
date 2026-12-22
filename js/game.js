@@ -41,6 +41,7 @@ function newState() {
     autoSynth: { on: true, max: 2 }, enchanterFreed: false,
     smithFreed: false, trainerFreed: false, museumFreed: false,   // v0.39 온보딩: 신규는 구출해야 열려요
     xmasGift: false,   // v0.39 크리스마스 선물 수령 여부
+    codesUsed: {},   // v0.39 사용한 쿠폰 코드
     trainAtk: 0, trainHp: 0,
     bgm: true, sfx: true, bgmVol: 60, sfxVol: 70,
     devUnlocked: false, dev: { god: false, onehit: false, nocd: false, anywhere: false, skills: false },
@@ -2804,6 +2805,26 @@ function claimSanta() {
   toast(`🎄 ${g.name} 획득! 가방(I)에서 장착하세요`, '#5ad15a');
   saveState();
 }
+// v0.39 쿠폰 코드 지급 (설정 창)
+function redeemCode(raw) {
+  const code = (raw || '').trim().toLowerCase();
+  if (!code) return;
+  const def = REDEEM_CODES[code];
+  if (!def) { toast('없는 코드예요. 다시 확인해 주세요.', '#ff5a5a'); sfx.error(); return; }
+  if (!S.codesUsed) S.codesUsed = {};
+  if (S.codesUsed[code]) { toast('이미 사용한 코드예요.', '#ff9f5a'); sfx.error(); return; }
+  S.codesUsed[code] = true;
+  for (const [k, n] of Object.entries(def.items || {})) addItem(k, n);
+  if (def.gold) S.gold += def.gold;
+  if (def.gems && typeof addGems === 'function') addGems(def.gems);
+  recalc(); renderUI();
+  if (sfx.myth) sfx.myth();
+  banner = { text: '🎁 코드 보상!', sub: def.desc, life: 3, max: 3, color: '#5ad15a' };
+  log(`쿠폰 코드 <b>${code}</b> 사용! <b>${def.desc}</b> 받았어요.`, 'great');
+  toast(`🎁 ${def.desc} 받았어요!`, '#5ad15a');
+  const inp = $('redeem-code'); if (inp) inp.value = '';
+  saveState();
+}
 function updateAccess() {
   for (const s of townSpots()) {
     if (access[s.key] && (scene !== 'town' || Math.abs(heroCx() - (s.x + 16)) > 44)) { access[s.key] = false; uiDirty = true; }
@@ -4130,6 +4151,9 @@ function renderSettings() {
   $('settings-body').innerHTML = `
     <section><div class="set-row"><button class="small" id="btn-look">외형 바꾸기</button><button class="ghost small" id="btn-changelog2">업데이트 내역</button><button class="ghost small" id="btn-tut-again">튜토리얼 다시 보기</button></div>
       <div class="set-row"><button class="ghost small" id="btn-story-intro">시작 스토리 다시 보기</button><button class="ghost small" id="btn-story-end" ${S.trueEnding ? '' : 'disabled title="100스테이지를 깨면 볼 수 있어요"'}>엔딩 다시 보기${S.trueEnding ? '' : ' 🔒'}</button></div></section>
+    <section><h4>🎁 쿠폰 코드</h4>
+      <div class="set-row"><input type="text" id="redeem-code" placeholder="코드 입력 (예: kirby)" maxlength="24" autocomplete="off" style="flex:1"><button class="small" id="btn-redeem">입력</button></div>
+      <p class="hint">광고·공지의 코드를 입력하면 보상을 받아요 (코드당 1회).</p></section>
     ${ctrlMode !== 'touch' ? `<section><h4>조작 키</h4>${keysHTML()}</section>` : ''}
     <section><h4>자동 사냥</h4>
       <div class="set-row"><span>체력이 <b id="potat-v">${S.autoCfg.potAt}%</b> 아래면 물약</span><input type="range" id="auto-potat" min="20" max="80" step="5" value="${S.autoCfg.potAt}"></div>
@@ -5135,6 +5159,8 @@ $('settings-body').addEventListener('click', e => {
 });
 $('settings-body').addEventListener('click', e => { if (e.target.id === 'btn-dev-unlock') unlockDev($('dev-pw').value); });
 $('settings-body').addEventListener('keydown', e => { if (e.target.id === 'dev-pw' && e.key === 'Enter') unlockDev(e.target.value); });
+$('settings-body').addEventListener('click', e => { if (e.target.id === 'btn-redeem') redeemCode($('redeem-code').value); });
+$('settings-body').addEventListener('keydown', e => { if (e.target.id === 'redeem-code' && e.key === 'Enter') redeemCode(e.target.value); });
 $('dev-panel').addEventListener('click', e => { const b = e.target.closest('[data-dev]'); if (b) { devAction(b.dataset.dev); b.blur(); } });
 $('dev-panel').addEventListener('change', e => {
   const f = e.target.dataset.devflag;
