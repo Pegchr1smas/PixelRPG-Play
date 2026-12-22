@@ -533,7 +533,7 @@ button.multi { background: #257179; box-shadow: inset -2px -3px 0 #174a50, inset
 
 /* ===== v0.11: 튜토리얼 ===== */
 .battle-wrap { position: relative; }
-.tut-box { position: absolute; top: 21%; left: 50%; transform: translateX(-50%); max-width: 70%; background: rgba(26, 28, 44, 0.92); border: 2px solid #ffe14d; color: #fff; padding: 8px 14px; font-size: 13px; text-align: center; z-index: 5; display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: auto; }
+.tut-box { line-height: 1.45; word-break: keep-all; position: absolute; top: 21%; left: 50%; transform: translateX(-50%); max-width: 70%; background: rgba(26, 28, 44, 0.92); border: 2px solid #ffe14d; color: #fff; padding: 8px 14px; font-size: 13px; text-align: center; z-index: 5; display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: auto; }
 .tut-box b { color: #ffe14d; }
 .tut-box .tut-step { font-size: 11px; color: #8a82a6; }
 .tut-box button { margin-top: 2px; }
