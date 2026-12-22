@@ -420,6 +420,9 @@ body.lowfx .drawer { transition: none; }
 /* 타이틀 · 세이브 슬롯 */
 #title-screen { overflow-y: auto; justify-content: flex-start; padding: 18px 12px; gap: 8px; }
 #title-body { width: min(560px, 100%); display: flex; flex-direction: column; gap: 8px; line-height: 1.5; }
+.backup-tip { background: #3a2a1e; border: 3px solid #e8b04f; border-radius: 4px; padding: 9px 11px; margin-bottom: 10px; color: #ffe6c0; font-size: 12px; line-height: 1.5; text-align: left; }
+.backup-tip b { color: #ffd37a; }
+.backup-tip button { margin-left: 6px; }
 .slot-card {
   display: grid; grid-template-columns: 28px 40px minmax(0, 1fr) auto; gap: 10px; align-items: center;
   background: #221d30; border: 3px solid #0a0810; box-shadow: inset 0 0 0 2px #3a3352; padding: 8px 10px; text-align: left;

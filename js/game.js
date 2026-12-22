@@ -39,6 +39,7 @@ function newState() {
     look: defaultLook(), ach: {}, tut: { step: 0, done: false, tips: {} }, stat: { crits: 0, ults: 0, boss: 0, dodges: 0, potions: 0, coop: 0, bestR: 0, bestT: 0, playT: 0, deaths: 0, bestHit: 0 },
     endless: { best: 0, runs: 0, got: {} }, dummyKills: 0, gems: 0, gemUp: { pslot: 0, auto: 0, bag: 0 }, cos: { own: {}, eq: { hat: null, aura: null, spark: null }, shards: 0 }, boostUntil: 0, hideTitle: false, gemInit: true, farm: 1, passive: { own: {}, slots: [null, null, null, null, null] }, storyFlags: {}, codex: { mon: {}, gear: {}, got: {} }, buff: {}, autoUp: { dmg: 0, spd: 0 }, autoCfg: { potAt: 40, buff: false },
     autoSynth: { on: true, max: 2 }, enchanterFreed: false,
+    smithFreed: false, trainerFreed: false, museumFreed: false,   // v0.39 온보딩: 신규는 구출해야 열려요
     trainAtk: 0, trainHp: 0,
     bgm: true, sfx: true, bgmVol: 60, sfxVol: 70,
     devUnlocked: false, dev: { god: false, onehit: false, nocd: false, anywhere: false, skills: false },
@@ -49,6 +50,7 @@ function parseState(obj) {
   {
     const s = Object.assign(newState(), obj);
     if (!obj.tut) s.tut = { step: 0, done: true, tips: { smith: 1, boss: 1, auto: 1, ult: 1, spike: 1 } };   // 예전 세이브는 튜토리얼 생략
+    if (!('smithFreed' in obj)) { s.smithFreed = s.trainerFreed = s.museumFreed = true; }   // v0.39 이전 세이브는 모든 NPC 해금 유지 (구출 대상 아님)
     s.tut.tips = s.tut.tips || {};
     s.auto = Object.assign(newState().auto, s.auto);
     s.eq = Object.assign(newState().eq, s.eq);
@@ -934,7 +936,7 @@ function renderTitle() {
       <div class="slot-info"><b>${titleRank(st) ? `<span style="color:${titleRank(st).color}">[${titleRank(st).name}]</span> ` : ''}${escapeHtml(st.name || '이름 없음')}</b> <span class="cls">${CLASSES[st.cls] ? CLASSES[st.cls].name : ''} Lv.${st.lv}</span>
         <div>최고 스테이지 ${Math.min(100, st.maxStage)}${st.endless && st.endless.best ? ` · 무한 ${st.endless.best}층 ${(rankOf(st.endless.best) || {}).name || ''}` : ''} · ${fmt(st.gold)}G · 마지막 ${date}</div></div>
       <div class="slot-btns"><button data-t="load" data-slot="${i}" class="small">이어하기</button>
-        <button data-t="code" data-slot="${i}" class="ghost small">코드</button>
+        <button data-t="code" data-slot="${i}" class="small">💾 백업</button>
         <button data-t="del" data-slot="${i}" class="ghost small danger">${v.confirmDel === i ? '정말 삭제?' : '삭제'}</button></div>
       ${v.codeSlot === i ? `<div class="code-box"><textarea readonly id="code-out">${encodeSave(st)}</textarea><button data-t="copy" class="small">복사</button></div>` : ''}
     </div>`);
@@ -949,7 +951,9 @@ function renderTitle() {
         <select class="bk-to" data-src="${s.slot}">${[1, 2, 3].map(i => `<option value="${i}">${i}번 슬롯에</option>`).join('')}</select>
         <button data-t="bkrestore" data-slot="${s.slot}" class="small">복원</button></div>`).join('') : '<div class="hint">그 이름으로 저장된 백업이 없어요.</div>') : '<div class="hint">서버에 접속해서 플레이하면 자동으로 백업돼요. 이름을 넣고 찾아보세요.</div>'}
     </details>` : '';
-  el.innerHTML = `${cards.join('')}
+  const tipSeen = (() => { try { return localStorage.getItem('prpg-backup-tip') === '1'; } catch (e) { return false; } })();
+  const tip = tipSeen ? '' : `<div class="backup-tip">💾 <b>세이브는 이 브라우저에만 저장돼요.</b> 업데이트·기기 변경 시 사라질 수 있으니, 각 캐릭터의 <b>백업</b> 버튼으로 코드를 복사해 메모장 등 안전한 곳에 보관해 두세요. <button data-t="tipclose" class="ghost small">알겠어요</button></div>`;
+  el.innerHTML = `${tip}${cards.join('')}
     <details class="t-import" ${v.importOpen ? 'open' : ''}><summary>세이브 코드로 가져오기</summary>
       <textarea id="code-in" placeholder="PRPG1:..."></textarea>
       <div class="btns"><select id="imp-slot">${[1, 2, 3].map(i => `<option value="${i}" ${v.importSlot === i ? 'selected' : ''}>${i}번 슬롯에</option>`).join('')}</select>
@@ -963,6 +967,7 @@ function titleAction(t, slot) {
   else if (t === 'back') { v.mode = 'list'; }
   else if (t === 'load') { startGame(slot); return; }
   else if (t === 'code') { v.codeSlot = v.codeSlot === slot ? null : slot; }
+  else if (t === 'tipclose') { try { localStorage.setItem('prpg-backup-tip', '1'); } catch (e) { /* 무시 */ } renderTitle(); return; }
   else if (t === 'copy') {
     const ta = $('code-out'); ta.select();
     try { navigator.clipboard.writeText(ta.value).then(() => toast('세이브 코드를 복사했어요'), () => toast('코드를 길게 눌러 직접 복사해 주세요', '#8a82a6')); } catch (e) { toast('코드를 직접 복사해 주세요', '#8a82a6'); }
@@ -1067,6 +1072,12 @@ function enterField(stage) {
   hero.x = 20; hero.y = GROUND - hero.h; hero.safeX = 20;
   if (S.stage === RESCUE_STAGE && !S.enchanterFreed) placeCage('enchant');
   if (S.stage === ALLY_STAGE && !S.paladinFreed) placeCage('paladin');
+  // v0.39 온보딩: 핵심 NPC는 해당 스테이지부터 구출할 때까지 계속 갇혀 나와요 (놓쳐도 다음 층에)
+  if (!level.cage) {
+    const ob = [['smith', 'smithFreed', SMITH_STAGE], ['trainer', 'trainerFreed', TRAINER_STAGE], ['museum', 'museumFreed', MUSEUM_STAGE]]
+      .find(([k, f, st]) => S.stage >= st && !S[f]);
+    if (ob) placeCage(ob[0]);
+  }
   spawnAlly();
   populate();
   Sound.setTrack(fieldTrack());
@@ -2738,12 +2749,12 @@ function updateProjs(dt) {
 // ===================== 마을 =====================
 const TOWN_SPOTS = [
   // v0.20 배치: 왼쪽 장비(상인·대장장이·마법부여사) · 가운데(교관·성기사·박물관) · 오른쪽(차원술사·포탈)
-  { key: 'shop',    x: 44,  name: '상인',       label: '상점', ov: {} },
-  { key: 'smith',   x: 120, name: '대장장이',   label: '강화 · 합성 · 각성', ov: { y: '#566c86', g: '#5a3a1e', G: '#3a2a1a' } },
+  { key: 'shop',    x: 44,  name: '상인',       label: '상점', spr: 'npcf', img: 'shop', ov: { r: '#c0392b', y: '#f0d8a0', e: '#4a2a30', o: '#ff9eb0', g: '#b13e53', G: '#7a2838', w: '#f3e6c8', b: '#8b5a2b' } },
+  { key: 'smith',   x: 120, name: '대장장이',   label: '강화 · 합성 · 각성', ov: { y: '#566c86', g: '#5a3a1e', G: '#3a2a1a' }, need: 'smithFreed' },
   { key: 'enchant', x: 196, name: '마법부여사', label: '인챈트', ov: { y: '#8a4fa0', g: '#5d275d', G: '#3b1d3f' }, need: 'enchanterFreed' },
-  { key: 'trainer', x: 276, name: '훈련 교관', label: '클래스 변경', ov: { y: '#b13e53', g: '#566c86', G: '#333c57' } },
+  { key: 'trainer', x: 276, name: '훈련 교관', label: '클래스 변경', ov: { y: '#b13e53', g: '#566c86', G: '#333c57' }, need: 'trainerFreed' },
   { key: 'paladin', x: 344, name: '성기사', label: '동료 강화', ov: { y: '#e8e6f0', g: '#9aa8c0', G: '#566c86' }, need: 'paladinFreed' },
-  { key: 'museum',  x: 420, name: '박물관장', label: '도감', ov: { y: '#c8a878', g: '#6b4422', G: '#3a2a1a' } },
+  { key: 'museum',  x: 420, name: '박물관장', label: '도감', ov: { y: '#c8a878', g: '#6b4422', G: '#3a2a1a' }, need: 'museumFreed' },
   { key: 'arcane',  x: 498, name: '비전술사', label: '패시브 스킬', ov: { y: '#b25df0', g: '#29366f', G: '#1a1c2c' }, need: () => S.maxStage > 30 || Object.keys((S.passive && S.passive.own) || {}).length > 0 },
   { key: 'tower',   x: 584, name: '차원술사', label: '차원의 탑', ov: { y: '#3ff0e0', g: '#3b5dc9', G: '#29366f' }, need: () => S.maxStage > TOWER_OPEN || S.tower.runs > 0 },
 ];
@@ -3145,6 +3156,7 @@ function hitCage() {
   if (c.hp > 0) return;
   c.broken = true;
   if (c.who === 'paladin') { freePaladin(c); return; }
+  if (c.who === 'smith' || c.who === 'trainer' || c.who === 'museum') { freeTownNpc(c); return; }
   S.enchanterFreed = true;
   sfx.clear(); shake = 0.3;
   for (let i = 0; i < 24; i++) parts.push({ x: c.x + 13, y: c.y + 16, vx: rand(-90, 90), vy: rand(-140, -40), g: 300, life: 0.8, max: 0.8, color: pick(['#c0d0dc', '#566c86', '#b25df0']), size: 2 });
@@ -3154,12 +3166,30 @@ function hitCage() {
   uiDirty = true;
   saveState();
 }
+// v0.39 온보딩: 대장장이·훈련 교관·박물관장 구출
+function freeTownNpc(c) {
+  const info = {
+    smith:   { flag: 'smithFreed',   name: '대장장이',   unlock: '강화·합성·각성', color: '#e8b04f' },
+    trainer: { flag: 'trainerFreed', name: '훈련 교관',   unlock: '클래스 변경',     color: '#ff6b9d' },
+    museum:  { flag: 'museumFreed',  name: '박물관장',   unlock: '도감',           color: '#c8a878' },
+  }[c.who];
+  if (!info) return;
+  S[info.flag] = true;
+  sfx.clear(); shake = 0.3;
+  for (let i = 0; i < 24; i++) parts.push({ x: c.x + 13, y: c.y + 16, vx: rand(-90, 90), vy: rand(-140, -40), g: 300, life: 0.8, max: 0.8, color: info.color, size: 2 });
+  banner = { text: '구출 성공!', sub: `${info.name}가 마을로 갔어요 · ${info.unlock} 열림`, life: 2.6, max: 2.6, color: info.color };
+  log(`${info.name}를 구출했어요! 마을에서 <b>${info.unlock}</b>을(를) 이용할 수 있어요.`, 'great');
+  toast(`${info.name} 구출! ${info.unlock} 해금`, info.color);
+  uiDirty = true;
+  saveState();
+}
 function drawCage() {
   const c = level.cage;
   if (!c || c.broken || scene !== 'field') return;
   if (c.x > cam + W || c.x + c.w < cam) return;
   c.flash -= 1 / 60;
-  drawSpr(getSprite('npc', TOWN_SPOTS.find(t => t.key === (c.who || 'enchant')).ov), c.x - 3, c.y, 2, heroCx() < c.x + 13);
+  const _cspot = TOWN_SPOTS.find(t => t.key === (c.who || 'enchant')) || {};
+  drawSpr(getSprite(_cspot.spr || 'npc', _cspot.ov || {}), c.x - 3, c.y, 2, heroCx() < c.x + 13);
   ctx.fillStyle = c.flash > 0 ? '#ffffff' : '#1a1c2c';
   ctx.fillRect(c.x - 1, c.y - 1, c.w + 2, 3); ctx.fillRect(c.x - 1, GROUND - 2, c.w + 2, 2);
   for (let x = c.x; x <= c.x + c.w; x += 5) { ctx.fillStyle = '#1a1c2c'; ctx.fillRect(x - 1, c.y, 3, c.h); ctx.fillStyle = c.flash > 0 ? '#ffffff' : '#94b0c2'; ctx.fillRect(x, c.y, 1, c.h); }
@@ -3449,7 +3479,20 @@ function draw() {
   if (scene === 'town' || scene === 'title') {
     for (const s of townSpots()) {
       shadow(s.x + 16, 20, GROUND);
-      drawSpr(getSprite('npc', s.ov), s.x, GROUND - 32 + Math.round(Math.sin(T * 2 + s.x) * 0.6), 2, heroCx() < s.x + 16);
+      const wob = Math.round(Math.sin(T * 2 + s.x) * 0.6);
+      const im = s.img && typeof NPC_IMAGES !== 'undefined' && NPC_IMAGES[s.img];
+      if (im && im.complete && im.naturalWidth) {
+        // v0.39 이미지 상인: 고해상도 원본을 목표 크기로 부드럽게(스무딩) 그려 또렷하게
+        const TH = 40, sc = TH / im.naturalHeight, Wd = im.naturalWidth * sc;
+        const flip = heroCx() < s.x + 16, dy = Math.round(GROUND - TH + wob);
+        ctx.save();
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        if (flip) { ctx.translate(Math.round(s.x + 16 + Wd / 2), dy); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, Wd, TH); }
+        else ctx.drawImage(im, Math.round(s.x + 16 - Wd / 2), dy, Wd, TH);
+        ctx.restore();
+      } else {
+        drawSpr(getSprite(s.spr || 'npc', s.ov), s.x, GROUND - 32 + wob, 2, heroCx() < s.x + 16);
+      }
       text(s.name, s.x + 16, GROUND - 46, access[s.key] ? '#ffe14d' : '#ffffff', 8, 'center');
     }
     drawTalkBubble();
@@ -4239,7 +4282,7 @@ const TAB_RENDER = {
 function renderActiveTab() {
   const b = document.querySelector('.tab-btn.active'), f = b && TAB_RENDER[b.dataset.tab];
   if (!f) { uiStale = false; renderUI(); return; }
-  f(); renderSkillbar(); renderEnchant(); renderDev();
+  f(); renderSkillbar(); renderEnchant(); renderDev(); renderSmithTabs();
   uiStale = true; lastGold = -1;
 }
 function renderUI() {
@@ -4247,8 +4290,17 @@ function renderUI() {
   renderEquip(); renderBag(); renderDetail();
   renderSynth(); renderEnhance(); renderShop();
   renderStats(); renderLog(); renderSkillbar(); renderDev();
-  renderItems(); renderAnvil(); renderAwaken(); renderEnchant(); renderAch();
+  renderItems(); renderAnvil(); renderAwaken(); renderEnchant(); renderAch(); renderSmithTabs();
   lastGold = -1;
+}
+// v0.39 온보딩: 대장장이 구출 전엔 강화·합성·각성 탭 숨김
+function renderSmithTabs() {
+  const d = S.smithFreed ? '' : 'none';
+  for (const t of ['synth', 'enhance', 'awaken']) { const b = $('tab-btn-' + t); if (b) b.style.display = d; }
+  if (!S.smithFreed) {
+    const active = document.querySelector('.tab-btn.active');
+    if (active && ['synth', 'enhance', 'awaken'].includes(active.dataset.tab)) switchTab('bag');
+  }
 }
 
 let lastGold = -1, lastPower = -1, goldUiT = 0;
@@ -4667,7 +4719,7 @@ function renderDev() {
       </div>
       <div class="dev-box"><h5>골드 · 소모품</h5>
         <div class="btns"><button data-dev="g1" class="small ghost">+1만 G</button><button data-dev="g2" class="small ghost">+100만 G</button><button data-dev="g3" class="small ghost">+1억 G</button>
-        <button data-dev="pot" class="small ghost">물약 가득</button><button data-dev="prot" class="small ghost">보호 주문서 +10</button><button data-dev="anvil" class="small ghost">마법 모루</button><button data-dev="free" class="small ghost">마법부여사 구출</button><button data-dev="bag" class="small ghost">가방 120칸</button></div>
+        <button data-dev="pot" class="small ghost">물약 가득</button><button data-dev="prot" class="small ghost">보호 주문서 +10</button><button data-dev="anvil" class="small ghost">마법 모루</button><button data-dev="free" class="small ghost">마법부여사 구출</button><button data-dev="freetown" class="small ghost">핵심 NPC 구출</button><button data-dev="bag" class="small ghost">가방 120칸</button></div>
         <div class="btns"><button data-dev="mats" class="small ghost">기본 재료 +50</button><button data-dev="mats2" class="small ghost">상위 재료 +50</button><button data-dev="mats3" class="small ghost">무한·최종 재료 +50</button><button data-dev="matsall" class="small">전체 재료 +50</button></div>
       </div>
       <div class="dev-box"><h5>스테이지</h5>
@@ -4802,6 +4854,7 @@ function devAction(act) {
   else if (act === 'matsall') { for (const k of [...DEV_MATS.basic, ...DEV_MATS.high, ...DEV_MATS.inf]) S.items[k] = (S.items[k] || 0) + 50; toast('모든 재료 +50', '#73eff7'); }
   else if (act === 'anvil') S.items.anvil = 1;
   else if (act === 'free') { S.enchanterFreed = true; toast('마법부여사가 마을에 왔어요'); }
+  else if (act === 'freetown') { S.smithFreed = S.trainerFreed = S.museumFreed = true; toast('대장장이·훈련 교관·박물관장이 마을에 왔어요', '#e8b04f'); uiDirty = true; }
   else if (act === 'bag') S.invCap = Math.max(S.invCap, 120);
   else if (act === 'goto') { const n = num('dv-stage', 1, 99); S.maxStage = Math.max(S.maxStage, n); enterField(n); }
   else if (act === 'boss') { const n = Math.ceil((S.stage + (isBossStage(S.stage) && scene === 'boss' ? 1 : 0)) / BOSS_EVERY) * BOSS_EVERY; S.maxStage = Math.max(S.maxStage, n); S.stage = n; enterBoss(); }

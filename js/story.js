@@ -24,7 +24,7 @@ const Story = (() => {
     g.restore();
   }
   const hero = () => heroSprite(S.eq, false, S.look);
-  const npc = key => getSprite('npc', TOWN_SPOTS.find(s => s.key === key).ov);
+  const npc = key => { const s = TOWN_SPOTS.find(s => s.key === key) || {}; return getSprite(s.spr || 'npc', s.ov || {}); };
   const paladin = () => heroSprite(ALLY_EQ, false, ALLY_LOOK);
   function bgRegion(ri) { g.drawImage(getBackground(ri, SW, SH, SG), 0, 0); }
   function bgTown() { g.drawImage(getTownBackground(SW, SH, SG), 0, 0); }
