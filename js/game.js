@@ -40,6 +40,7 @@ function newState() {
     endless: { best: 0, runs: 0, got: {} }, dummyKills: 0, gems: 0, gemUp: { pslot: 0, auto: 0, bag: 0 }, cos: { own: {}, eq: { hat: null, aura: null, spark: null }, shards: 0 }, boostUntil: 0, hideTitle: false, gemInit: true, farm: 1, passive: { own: {}, slots: [null, null, null, null, null] }, storyFlags: {}, codex: { mon: {}, gear: {}, got: {} }, buff: {}, autoUp: { dmg: 0, spd: 0 }, autoCfg: { potAt: 40, buff: false },
     autoSynth: { on: true, max: 2 }, enchanterFreed: false,
     smithFreed: false, trainerFreed: false, museumFreed: false,   // v0.39 온보딩: 신규는 구출해야 열려요
+    xmasGift: false,   // v0.39 크리스마스 선물 수령 여부
     trainAtk: 0, trainHp: 0,
     bgm: true, sfx: true, bgmVol: 60, sfxVol: 70,
     devUnlocked: false, dev: { god: false, onehit: false, nocd: false, anywhere: false, skills: false },
@@ -411,7 +412,7 @@ function genItem(tier, rarity, slotKey = null, wtype = null) {
 }
 const slotInfo = key => SLOTS.find(s => s.key === key);
 const noun = it => (it.slot === 'weapon' ? WEAPON_TYPES[it.wtype || 'sword'].name : slotInfo(it.slot).noun);
-const itemName = it => (it.inf ? INF_NAMES[it.wtype || 'sword'] : it.tier >= INFINITE_TIER ? `무한의 ${noun(it)}` : it.tier >= DIVINE_TIER ? `신의 ${it.slot === 'weapon' ? noun(it) : DIVINE_NOUNS[it.slot]}` : `${MATERIALS[it.tier].name} ${noun(it)}`);
+const itemName = it => it.name || (it.inf ? INF_NAMES[it.wtype || 'sword'] : it.tier >= INFINITE_TIER ? `무한의 ${noun(it)}` : it.tier >= DIVINE_TIER ? `신의 ${it.slot === 'weapon' ? noun(it) : DIVINE_NOUNS[it.slot]}` : `${MATERIALS[it.tier].name} ${noun(it)}`);
 const skillLv = key => (typeof DUEL !== 'undefined' && DUEL.on && DUEL.mode === 'skill' ? 0 : (S.skillLv && S.skillLv[key]) || 0);
 // v0.31: 직업마다 다른 스킬 (검사는 원래 스킬)
 const skillBase = sk => classSkill(sk.key) || { name: sk.name, desc: sk.desc, evo: SKILL_EVO[sk.key] };
@@ -1988,6 +1989,7 @@ function pickupItem(d, silent = false) {
     popups.unshift({ it, text: fullName(it), life: 3.5 });
     sfx.pickup(it.rarity);
     if (it.rarity >= 3) toast(`${fullName(it)} 획득!`, R.color);
+    if (S.tut && S.tut.done && S.maxStage <= 15) tutTip('bagGear');   // v0.39 첫 장비 안내 (장착·판매)
   }
   uiDirty = true;
   return true;
@@ -2757,6 +2759,7 @@ const TOWN_SPOTS = [
   { key: 'museum',  x: 420, name: '박물관장', label: '도감', ov: { y: '#c8a878', g: '#6b4422', G: '#3a2a1a' }, need: 'museumFreed' },
   { key: 'arcane',  x: 498, name: '비전술사', label: '패시브 스킬', ov: { y: '#b25df0', g: '#29366f', G: '#1a1c2c' }, need: () => S.maxStage > 30 || Object.keys((S.passive && S.passive.own) || {}).length > 0 },
   { key: 'tower',   x: 584, name: '차원술사', label: '차원의 탑', ov: { y: '#3ff0e0', g: '#3b5dc9', G: '#29366f' }, need: () => S.maxStage > TOWER_OPEN || S.tower.runs > 0 },
+  { key: 'santa',   x: 660, name: '산타', label: '🎄 크리스마스 선물', spr: 'santa', ov: { r: '#c0392b', w: '#f4f4f4', b: '#1a1c2c' }, need: () => isXmasEvent() },   // v0.39 크리스마스 이벤트
 ];
 const townSpots = () => TOWN_SPOTS.filter(s => !s.need || (typeof s.need === 'function' ? s.need() : S[s.need]));
 function nearSpot(r = 22) {
@@ -2770,6 +2773,7 @@ function interact() {
   tutFlags.talk = 1;
   if (typeof guideFirstVisit === 'function') guideFirstVisit(s.key);   // v0.29: 처음 만나면 소개 카드
   if (s.key === 'smith') tutTip('smith');
+  if (s.key === 'santa') { claimSanta(); return; }
   if (s.key === 'trainer') { openClassModal(); return; }
   if (s.key === 'paladin') { openNpc('paladin'); return; }
   if (s.key === 'tower') { openNpc('tower'); return; }
@@ -2779,6 +2783,26 @@ function interact() {
   switchTab({ shop: 'shop', smith: 'enhance', enchant: 'enchant' }[s.key]);
   floaters.push({ x: s.x + 16, y: GROUND - 64, text: { shop: '어서 오세요!', smith: '뭘 두드려 줄까?', enchant: '구해 줘서 고마워요!' }[s.key], color: '#ffffff', size: 9, life: 1.4, max: 1.4 });
   uiDirty = true;
+}
+// v0.39 크리스마스: 산타에게 클래스 전용 선물 무기 받기 (5스테이지 보스 처치 조건)
+function claimSanta() {
+  if (!isXmasEvent()) return;
+  if (S.xmasGift) { sfx.talk(); toast('메리 크리스마스! 🎄 선물은 이미 받았어요', '#5ad15a'); banner = { text: '산타', sub: '메리 크리스마스! 🎄', life: 2.2, max: 2.2, color: '#c0392b' }; return; }
+  if (S.maxStage <= BOSS_EVERY) { sfx.talk(); toast(`${BOSS_EVERY}스테이지 보스를 잡고 오면 선물을 줄게! 🎁`, '#ff9f5a'); banner = { text: '산타', sub: `${BOSS_EVERY}스테이지 보스를 잡고 오렴 🎁`, life: 2.6, max: 2.6, color: '#c0392b' }; return; }
+  if (S.inv.length >= S.invCap) { toast('가방이 가득 찼어요! 자리를 비우고 오세요', '#ff5a5a'); sfx.error(); return; }
+  const g = XMAS_GIFTS[S.cls] || XMAS_GIFTS.sword;
+  const it = genItem(g.tier, g.rarity, 'weapon', CLASSES[S.cls].weapon);
+  it.name = g.name; it.lvl = Math.min(g.lvl, gearMaxLvl(g.tier)); it.xmas = true;
+  it.main.v *= 1.25;   // 선물 보너스
+  S.inv.push(it);
+  S.xmasGift = true;
+  S.stat.bestR = Math.max(S.stat.bestR, it.rarity); S.stat.bestT = Math.max(S.stat.bestT, it.tier);
+  recalc(); renderUI(); uiDirty = false;
+  if (sfx.myth) sfx.myth(); shake = 0.3;
+  banner = { text: '🎄 산타의 선물!', sub: `${g.name} 획득!`, life: 3, max: 3, color: '#ff4d4d' };
+  log(`산타에게 <b>${g.name}</b>을(를) 받았어요! 메리 크리스마스! 🎄`, 'great');
+  toast(`🎄 ${g.name} 획득! 가방(I)에서 장착하세요`, '#5ad15a');
+  saveState();
 }
 function updateAccess() {
   for (const s of townSpots()) {
@@ -2808,7 +2832,7 @@ function burst(x, y, n, color) {
   for (let i = 0; i < n; i++) parts.push({ x, y, vx: rand(-80, 80), vy: rand(-80, 40), g: 150, life: 0.35, max: 0.35, color, size: 2 });
 }
 function updateAmbient(dt) {
-  const amb = inCombat() ? REGIONS[regionIndex(S.stage)].amb : null;
+  const amb = inCombat() ? REGIONS[regionIndex(S.stage)].amb : (scene === 'town' && isXmasEvent() ? 'snow' : null);   // v0.39 크리스마스: 마을에 눈
   if (amb && !gfx.low && Math.random() < dt * 14) {
     const p = { amb, x: rand(0, W), y: -4, vx: 0, vy: 0, life: 6 };
     if (amb === 'snow') { p.vx = rand(-8, 8); p.vy = rand(15, 30); p.color = '#ffffff'; }
@@ -3571,9 +3595,28 @@ function draw() {
   drawHUD();
 }
 
+// v0.39 온보딩: "다음 목표" 길잡이 (신규 플레이어가 뭘 할지 알 수 있게 · 온보딩 끝나면 사라짐)
+function nextObjective() {
+  if (!S.smithFreed && !S.trainerFreed && !S.museumFreed && S.bestEnh === 0 && S.tut && !S.tut.done) return null;   // 기본 튜토리얼이 안내 중
+  const caged = (who) => scene === 'field' && level && level.cage && !level.cage.broken && level.cage.who === who;
+  if (!S.smithFreed) return caged('smith') ? '갇힌 대장장이를 공격해서 구출하세요!' : `대장장이를 구출하면 강화가 열려요 (${SMITH_STAGE}스테이지)`;
+  if (S.bestEnh === 0) return scene === 'town' ? '대장장이에게 가서 무기를 강화해보세요 — 첫 강화는 무료!' : '마을로 돌아가 무기를 강화해보세요 (첫 강화 무료)';
+  if (!S.trainerFreed) return caged('trainer') ? '갇힌 훈련 교관을 구출하세요!' : `훈련 교관을 구출하면 클래스 변경이 열려요 (${TRAINER_STAGE}스테이지)`;
+  if (!S.museumFreed) return caged('museum') ? '갇힌 박물관장을 구출하세요!' : `박물관장을 구출하면 도감이 열려요 (${MUSEUM_STAGE}스테이지)`;
+  return null;
+}
+function drawObjective() {
+  let o; try { o = nextObjective(); } catch (e) { o = null; }
+  if (!o) return;
+  const y = H - 6;
+  ctx.fillStyle = 'rgba(26,28,44,0.72)'; ctx.fillRect(0, y - 7, W, 13);
+  ctx.fillStyle = '#ffe14d'; ctx.fillRect(0, y - 7, W, 1);
+  text('▶ ' + o, W / 2, y - 1, '#ffe14d', 8, 'center');
+}
 function drawHUD() {
   if (scene === 'title') return;
   drawNameLine();
+  drawObjective();
   // v0.22: 막대 옆에 HP / ST / EXP 글자
   // v0.25.1: 체력 숫자는 막대 안에
   text('HP', 6, 17, '#7fd34a', 7);
@@ -3585,6 +3628,8 @@ function drawHUD() {
   text('EXP', 6, 35, '#73eff7', 6);
   bar(22, 36, 60, 3, xpR, '#73eff7');
   text(S.lv >= LEVEL_MAX ? 'MAX' : Math.floor(xpR * 100) + '%', 86, 35, '#a9e8f0', 6);
+  // v0.39 체력 낮으면 회복 안내 (처음 1회)
+  if (inCombat() && !S.auto.on && hero.hp > 0 && hero.hp < stats.hp * 0.35 && (S.items.potion || 0) > 0) tutTip('lowHp');
 
   if (!TR) { let bx = 6; for (const k of ['atk', 'def', 'luck', 'spd']) { const b = S.buff[k]; if (!b || b.t <= 0) continue;
     const s = `${({ atk: '힘 +', def: '방어 -', luck: '운 +', spd: '신속 +' })[k]}${Math.round(b.v * 100)}% ${Math.floor(b.t / 60)}:${String(Math.floor(b.t % 60)).padStart(2, '0')}`;
@@ -3914,23 +3959,27 @@ function doEnhance() {
   const it = f.it;
   if (it.lvl >= MAX_ENH) return;
   const cost = enhCost(it), rq = enhReq(it);
-  if (rq.minTier != null && it.tier < rq.minTier) { toast(rq.lockMsg, '#ff5a5a'); sfx.error(); return; }
-  if (rq.need.some(([k, n]) => (S.items[k] || 0) < n) || succLack(rq)) { toast('재료가 부족해요!', '#ff5a5a'); sfx.error(); return; }
-  if (S.gold < cost) { toast('골드가 부족해요!', '#ff5a5a'); sfx.error(); return; }
-  S.gold -= cost;
-  for (const [k, n] of rq.need) S.items[k] -= n;
+  const firstEnh = S.smithFreed && S.bestEnh === 0 && it.lvl === 0;   // v0.39 온보딩: 첫 강화는 무료+성공보장
+  if (!firstEnh) {
+    if (rq.minTier != null && it.tier < rq.minTier) { toast(rq.lockMsg, '#ff5a5a'); sfx.error(); return; }
+    if (rq.need.some(([k, n]) => (S.items[k] || 0) < n) || succLack(rq)) { toast('재료가 부족해요!', '#ff5a5a'); sfx.error(); return; }
+    if (S.gold < cost) { toast('골드가 부족해요!', '#ff5a5a'); sfx.error(); return; }
+    S.gold -= cost;
+    for (const [k, n] of rq.need) S.items[k] -= n;
+  }
   btn.dataset.busy = '1'; btn.disabled = true;
   $('enh-icon').classList.add('forging');
   sfx.anvil(); setTimeout(sfx.anvil, 150); setTimeout(sfx.anvil, 300);
   setTimeout(() => {
     const name = itemName(it);
     let msg, ok = false;
-    if (Math.random() * 100 < ENHANCE_RATE[it.lvl]) {
+    if (firstEnh || Math.random() * 100 < ENHANCE_RATE[it.lvl]) {
       it.lvl++; ok = true;
-      for (const [k, n] of rq.succ || []) S.items[k] -= n;
+      if (!firstEnh) for (const [k, n] of rq.succ || []) S.items[k] -= n;
       if (it.lvl > 15) { flashT = Math.max(flashT, it.lvl >= 25 ? 0.8 : 0.4); if (it.lvl >= 20) sfx.myth(); }
       S.bestEnh = Math.max(S.bestEnh, it.lvl);
-      msg = `강화 성공! +${it.lvl}`;
+      msg = firstEnh ? `첫 강화 성공! +${it.lvl} · 무기가 강해졌어요 💪` : `강화 성공! +${it.lvl}`;
+      if (firstEnh) { toast('강화 성공! 장비를 강화할수록 강해져요. 재료를 모아 계속 강화해보세요!', '#ffe14d'); banner = { text: '첫 강화 성공!', sub: '무기가 강해졌어요 · 강화로 더 강해지세요', life: 2.4, max: 2.4, color: '#ffe14d' }; }
       log(`${name} <b>+${it.lvl}</b> 강화 성공!`, it.lvl >= 10 ? 'great' : 'good');
       if (it.lvl >= 10) toast(`${name} +${it.lvl} 강화 성공!`, it.lvl >= 25 ? '#fff4c2' : it.lvl >= 20 ? '#ff9ff3' : '#ffe14d');
       sfx.enhOk();
@@ -4149,7 +4198,7 @@ function renderSettings() {
     <section><h4>조작</h4>
       <ul class="keys">
         <li><b>← →</b> / <b>A D</b> 이동</li><li><b>↑</b> / <b>W</b> / <b>Space</b> 점프</li><li><b>↓</b> / <b>S</b> 발판 아래로</li>
-        <li><b>J</b> 공격 (꾹 누르면 연속)</li><li><b>1~4</b> 스킬 · <b>5</b> 무기 전용 스킬</li><li><b>Shift</b> 달리기 · <b>C</b> 회피 (구르는 동안 무적, 공격 불가)</li><li><b>Q</b> 물약 · <b>E</b> NPC 대화 · <b>I</b> 가방 · <b>F</b> 전체화면 · <b>Esc</b> 설정</li>
+        <li><b>J</b> 공격 (꾹 누르면 연속)</li><li><b>1~4</b> 스킬 · <b>5</b> 무기 전용 스킬</li><li><b>Shift</b> 달리기 · <b>C</b> 회피 (구르는 동안 무적, 공격 불가)</li><li><b>Q</b> 회복 물약 · <b>E</b> NPC 대화 · <b>I</b> 가방 · <b>F</b> 전체화면 · <b>Esc</b> 설정</li>
       </ul>
     </section>
     <section><h4>개발자 모드</h4>
@@ -4211,7 +4260,7 @@ function renderSkillbar() {
   `<button class="skill-btn special ${spOk ? 'r' + it.rarity : 'locked'}" data-special="1" title="${spOk ? sp.name + ': ' + sp.desc : '영웅 이상 무기 전용'}">
       <span class="sk-key">5</span><span class="sk-name">${spOk ? sp.name : '전용 스킬'}</span>${spOk ? '' : '<span class="sk-lock">영웅 무기</span>'}<span class="sk-cd" id="cd-special"></span></button>` +
   (ultReady() ? `<button class="skill-btn ult" data-ult="1" title="성광석 필살기 (6 / R)"><span class="sk-key">6</span><span class="sk-name">${(S.eq.weapon.tier >= INFINITE_TIER ? INF_ULT_NAMES : S.eq.weapon.tier >= DIVINE_TIER ? DIVINE_ULT_NAMES : ULT_NAMES)[S.eq.weapon.wtype]}</span><span class="ult-fill" id="ult-fill"></span></button>` : '') +
-  `<button class="skill-btn potion" data-potion="1" title="체력 물약 · ${POTION_CD}초마다"><span class="sk-key">${K('potion')[0] || 'Q'}</span><span class="sk-name">물약 ${S.items.potion}</span><span class="sk-cd" id="cd-potion"></span></button>`);
+  `<button class="skill-btn potion" data-potion="1" title="체력 물약 · ${POTION_CD}초마다"><span class="sk-key">${K('potion')[0] || 'Q'}</span><span class="sk-name">회복 물약 ${S.items.potion}</span><span class="sk-cd" id="cd-potion"></span></button>`);
 
   const sc = $('scene-ctrl');
   if (scene === 'town') {
@@ -5434,7 +5483,7 @@ function renderKeysHelp() {
   const el = document.querySelector('.keys-help'); if (!el) return;
   el.innerHTML = `<span>${Kb('left')} ${Kb('right')} 이동</span><span>${Kb('run')} 달리기</span><span>${Kb('dodge')} 회피</span><span>${Kb('jump')} 점프</span>
     <span>${Kb('down')} 발판 아래로</span><span>${Kb('attack')} 공격</span><span>${['sk1', 'sk2', 'sk3', 'sk4'].map(Kb).join(' ')} 스킬 · ${Kb('special')} 전용 스킬</span>
-    <span>${Kb('ult')} 필살기</span><span>${Kb('auto')} 자동 사냥</span><span>${Kb('potion')} 물약</span><span>${Kb('talk')} NPC</span><span>${Kb('bag')} 가방</span><span>${Kb('full')} 전체화면</span>`;
+    <span>${Kb('ult')} 필살기</span><span>${Kb('auto')} 자동 사냥</span><span>${Kb('potion')} 회복 물약</span><span>${Kb('talk')} NPC</span><span>${Kb('bag')} 가방</span><span>${Kb('full')} 전체화면</span>`;
 }
 function keysHTML() {
   return `<div class="keys-table">${KEY_ACTIONS.map(A => `<div class="kt-row"><span>${A.name}</span>${Array.from({ length: KEY_SLOTS }, (_, i) => {
@@ -5880,6 +5929,8 @@ const TUT_STEPS = [
   { msg: '몬스터 <b>10마리</b>를 모두 잡고 오른쪽 포탈로 가면 다음 스테이지!', ok: () => S.maxStage >= 2 },
 ];
 const TUT_TIPS = {
+  bagGear: '장비를 얻었어요! 가방(<b>I</b>)을 열고 장비를 눌러 <b>장착</b>하세요. 지금 낀 것보다 좋으면 바로 껴요 · 필요 없는 장비는 <b>일괄 판매</b>로 골드로 바꿔요',
+  lowHp: '체력이 낮아요! <b>Q</b>를 눌러 <b>물약</b>을 마시면 체력이 회복돼요',
   spike: '가시 함정! 찔리면 아파요. <b>점프</b>로 피하세요',
   smith: '대장장이: <b>강화</b>로 장비를 세게, <b>같은 장비 3개</b>면 다음 등급으로 <b>합성</b>!',
   boss: '보스 스테이지! 몬스터를 다 잡으면 <b>보스방 포탈</b>이 열려요. 물약(<b>Q</b>)을 챙기세요',
