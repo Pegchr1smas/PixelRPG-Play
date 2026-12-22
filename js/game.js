@@ -4149,7 +4149,7 @@ function renderSettings() {
   const enhRows = ENHANCE_RATE.map((r, i) => `<tr><td>+${i} → +${i + 1}</td><td>${r}%</td><td>${i >= ENHANCE_DROP_FROM ? '1단계 하락' : '유지'}</td><td>×${enhMult(i + 1).toFixed(2)}</td></tr>`).join('');
   const weaponRows = WEAPON_KEYS.map(k => { const w = WEAPON_TYPES[k]; return `<tr><td>${w.name}</td><td>×${w.mult}</td><td>${w.cd}초</td><td>${w.range}</td><td>${SPECIALS[k].name}</td></tr>`; }).join('');
   $('settings-body').innerHTML = `
-    <section><div class="set-row"><button class="small" id="btn-look">외형 바꾸기</button><button class="ghost small" id="btn-changelog2">업데이트 내역</button><button class="ghost small" id="btn-tut-again">튜토리얼 다시 보기</button></div>
+    <section><div class="set-row"><button class="small" id="btn-look">외형 바꾸기</button><button class="small" id="btn-review">⭐ 평가하기</button><button class="ghost small" id="btn-changelog2">업데이트 내역</button><button class="ghost small" id="btn-tut-again">튜토리얼 다시 보기</button></div>
       <div class="set-row"><button class="ghost small" id="btn-story-intro">시작 스토리 다시 보기</button><button class="ghost small" id="btn-story-end" ${S.trueEnding ? '' : 'disabled title="100스테이지를 깨면 볼 수 있어요"'}>엔딩 다시 보기${S.trueEnding ? '' : ' 🔒'}</button></div></section>
     <section><h4>🎁 쿠폰 코드</h4>
       <div class="set-row"><input type="text" id="redeem-code" placeholder="코드 입력 (예: kirby)" maxlength="24" autocomplete="off" style="flex:1"><button class="small" id="btn-redeem">입력</button></div>
