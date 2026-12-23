@@ -37,7 +37,7 @@ const Story = (() => {
   }
   function orb(x, y, r, col, a = 1) {
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, col); gr.addColorStop(1, /^#[0-9a-f]{6}$/i.test(col) ? col + '00' : 'rgba(255,255,255,0)');
+    gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)'));   // 같은 색으로 투명해져야 회색 테두리가 안 생겨요
     g.save(); g.globalAlpha = a; g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.restore();
   }
   function rays(x, y, n, len, col, a) {
