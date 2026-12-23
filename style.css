@@ -885,3 +885,11 @@ body.touch-mode .guide-card { bottom: 50%; transform: translate(-50%, 50%); }
 .inapp-tip { position: relative; z-index: 400; padding: 10px 12px; background: #3a2a1e; border-bottom: 3px solid #e8b04f; color: #ffe6c0; font-size: 13px; line-height: 1.5; word-break: keep-all; }
 .inapp-tip b { color: #ffd37a; }
 .inapp-btns { display: flex; gap: 6px; margin-top: 8px; }
+
+/* v0.40 화면 정리 */
+body.on-title .touch { display: none !important; }
+body.on-title .hud-bar, body.on-title .keys-help { visibility: hidden; }
+body.touch-mode.on-title #title-screen { position: fixed; top: 36px; right: 0; bottom: 0; left: 0; z-index: 15; overflow-y: auto; padding: 14px 16px 24px; justify-content: flex-start; -webkit-overflow-scrolling: touch; }
+body.touch-mode.on-title #title-screen .t-logo { font-size: 30px; }
+body.touch-mode #btn-close-drawer small, body.touch-mode [data-auto] small, body.touch-mode .retry-btn small { display: none; }
+#redeem-code { background: #15111f; color: #fff; border: 2px solid #3a3352; padding: 8px 10px; font: inherit; min-width: 0; }

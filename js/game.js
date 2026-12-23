@@ -522,18 +522,65 @@ function toggleAuto() {
   toast(S.auto.on ? '자동 사냥 ON (직접 할 때보다 약하고 느려요)' : '자동 사냥 OFF', S.auto.on ? '#73eff7' : '#8a82a6');
   uiDirty = true; saveState();
 }
+// v0.40: 자동 사냥 길찾기 — 높은 발판에 있는 몬스터·아이템까지 발판을 차례로 밟고 올라가요
+const HOP_RISE = 42, HOP_GAP = 34;   // 한 번에 오를 수 있는 높이 / 건널 수 있는 간격
+function hopOk(a, b) {   // a: 지금 발판(null = 땅), b: 다음 발판
+  const top = a ? a.y : GROUND;
+  if (top - b.y > HOP_RISE) return false;
+  if (!a) return true;
+  return Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)) <= HOP_GAP;
+}
+function autoNextHop(goal) {   // 목표 발판에서 거꾸로 찾아서, 지금 자리에서 밟을 다음 발판을 돌려줘요
+  const from = hero.plat || null, plats = level.plats.filter(p => !p.mv && !p.gone);
+  if (from === goal || !plats.includes(goal)) return null;
+  const seen = new Set([goal]); let q = [goal];
+  while (q.length) {
+    const nq = [];
+    for (const b of q) {
+      if (hopOk(from, b)) return { to: b };
+      const sp = !from && (level.springs || []).find(k => b.x - k.x < 50 && k.x - (b.x + b.w) < 50 && GROUND - b.y < 125);
+      if (sp) return { to: b, spring: sp };
+      for (const a of plats) if (!seen.has(a) && hopOk(a, b)) { seen.add(a); nq.push(a); }
+    }
+    q = nq;
+  }
+  return from ? { drop: true } : null;   // 이 발판에선 길이 없어요 → 내려가서 다시
+}
+function autoClimb(c, goal) {   // 길을 따라 움직였으면 true
+  const hx = heroCx(), air = !hero.onGround;
+  if (!air || !hero.autoHop) hero.autoHop = air ? null : autoNextHop(goal);
+  const h = hero.autoHop;
+  if (!h) return false;
+  if (h.drop) { c.down = true; return true; }
+  const b = h.to, aim = clamp(hx, b.x + 7, b.x + b.w - 7);
+  if (air) { c.mv = Math.abs(aim - hx) > 2 ? Math.sign(aim - hx) : 0; return true; }
+  let off = aim;
+  if (hero.plat) off = clamp(aim, hero.plat.x + 1, hero.plat.x + hero.plat.w - 1);
+  else if (h.spring) off = h.spring.x + 7;
+  else for (const [l, r] of level.pits.concat(level.spikes.map(k => [k.x, k.x + k.w]))) if (off > l - 9 && off < r + 9) off = hx < (l + r) / 2 ? l - 10 : r + 10;
+  if (Math.abs(off - hx) > 3) {
+    c.mv = Math.sign(off - hx);
+    const ahead = hx + c.mv * 22;   // 가는 길의 구덩이·가시는 뛰어넘어요
+    if (!hero.plat && (level.pits.some(([l, r]) => ahead > l - 4 && ahead < r && Math.abs(off - hx) > 26) || level.spikes.some(k => ahead > k.x - 6 && ahead < k.x + k.w && Math.abs(off - hx) > 26))) { c.jump = true; hero.autoHop = null; }
+  } else { c.jump = true; c.mv = Math.sign(Math.abs(aim - hx) > 2 ? aim - hx : 0); }
+  return true;
+}
 // 자동 사냥: 가까운 몬스터 → 떨어진 아이템 → 클리어 후 반복 또는 다음 스테이지
 function autoControl(dt) {
   const c = { mv: 0, jump: false, attack: false, down: false, run: false };
   if (S.autoCfg.buff) autoBuff();
   if (hero.hp < stats.hp * (S.autoCfg.potAt / 100) && S.items.potion > 0 && hero.potCd <= 0) usePotion();
   const hx = heroCx(), w = weaponType();
-  const m = world.mons.filter(x => !x.dead).sort((a, b) => Math.abs(a.x + a.w / 2 - hx) - Math.abs(b.x + b.w / 2 - hx))[0];
-  let tx = null, ty = hero.y;
-  if (m) { tx = m.x + m.w / 2; ty = m.y; }
+  // v0.40: 한 몬스터를 8초 동안 한 대도 못 때리면 잠깐 미뤄 두고 다른 몬스터부터 잡아요
+  const alive = world.mons.filter(x => !x.dead), able = alive.filter(x => !(x.skipT > T));
+  const m = (able.length ? able : alive).sort((a, b) => Math.abs(a.x + a.w / 2 - hx) - Math.abs(b.x + b.w / 2 - hx))[0];
+  if (m && m === hero.autoTgt && m.hp === hero.autoTgtHp) { hero.autoTgtT += dt; if (hero.autoTgtT > 8 && !m.boss) { m.skipT = T + 8; hero.autoTgtT = 0; } }
+  else { hero.autoTgt = m; hero.autoTgtHp = m && m.hp; hero.autoTgtT = 0; }
+  let tx = null, ty = hero.y, goal = null;
+  if (m) { tx = m.x + m.w / 2; ty = m.y; if (!m.ty.fly && m.plat) goal = m.plat; }
   else {
-    const d = world.drops.filter(x => x.onGround).sort((a, b) => Math.abs(a.x - hx) - Math.abs(b.x - hx))[0];
-    if (d) { tx = d.x + 8; ty = d.y; }
+    const d = world.drops.filter(x => x.onGround && !(x.skipT > 6)).sort((a, b) => Math.abs(a.x - hx) - Math.abs(b.x - hx))[0];
+    if (d) { d.skipT = (d.skipT || 0) + (Math.abs(d.x + 8 - hx) < 60 ? dt : 0); tx = d.x + 8; ty = d.y; goal = level.plats.find(p => !p.mv && d.x + 8 > p.x - 8 && d.x + 8 < p.x + p.w + 8 && Math.abs(d.y + (d.h || 12) - p.y) < 8); }
     else if (world.cleared) {
       if (S.auto.advance || EN.on || (scene === 'field' && isBossStage(S.stage))) tx = level.portalX + 12;   // 보스 스테이지면 보스방까지 들어가요
       else { hero.autoWait = (hero.autoWait || 0) + dt; if (hero.autoWait > 1.5) { hero.autoWait = 0; enterField(S.stage); } return c; }
@@ -541,6 +588,10 @@ function autoControl(dt) {
   }
   if (tx == null) return c;
   const dx = tx - hx;
+  if (goal && goal !== hero.plat && !goal.mv && !(hero.y + hero.h <= goal.y + 2 && Math.abs(dx) < 40) && autoClimb(c, goal)) {
+    if (m && Math.abs(dx) < w.range && Math.abs(m.y + m.h / 2 - hero.y - 12) < 16) { hero.face = Math.sign(dx) || hero.face; c.attack = true; }
+    return c;
+  }
   let reach = m ? Math.max(14, w.range - 6) : 3;
   // 활: 화살이 수평으로 날아가서, 높이가 다르면 가까이 가서 점프하며 쏴요
   const vdiff = m ? Math.abs(m.y + m.h / 2 - (hero.y + 12)) : 0;
@@ -699,7 +750,7 @@ function genLevel(stage) {
     } else if (k === 'twolayer') {
       // 위쪽 긴 발판 길 (상자) + 아래쪽 몬스터
       const len = 120 + Math.floor(rng() * 70);
-      const up = { x: Math.round(x), y: GROUND - 52, w: len };
+      const up = { x: Math.round(x), y: GROUND - 42, w: len };   // v0.40: 52는 점프(46)로 못 올라가는 높이였어요
       plats.push(up);
       { rng(); const ck = mkChest(up.x + up.w - 20, up.y, rng, stage); if (Math.random() < 0.7) chests.push(ck); }
       spawnPts.push({ x: x + len * 0.3, plat: null }, { x: x + len * 0.7, plat: null });
@@ -868,7 +919,7 @@ function resetWorld() {
   floaters = []; parts = []; bolts = []; ghosts = []; sparks = []; slashes = [];
   dpsLog = []; dpsT0 = T; dpsPeak = 0;
   world.pillars = []; if (typeof haloUsed !== 'undefined') { haloUsed = false; setAtkN = 0; judgeT = 3; }
-  hero.spin = 0; hero.swing = 0; hero.dash = null; hero.roll = null; hero.vy = 0; hero.kx = 0; hero.plat = null; hero.st = staminaMax();
+  hero.spin = 0; hero.swing = 0; hero.dash = null; hero.roll = null; hero.autoHop = null; hero.autoTgt = null; hero.vy = 0; hero.kx = 0; hero.plat = null; hero.st = staminaMax();
   hero.rapid = null; hero.storm = null; hero.rageT = 0; hero.hasteT = 0; world.thrust = null; world.fireball = null;
 }
 function startGame(slot, fresh) {
@@ -1058,7 +1109,7 @@ function enterTown(first = false) {
   hero.hp = stats.hp;
   spawnDummy();
   Sound.setTrack('town');
-  banner = { text: '마을', sub: first ? '상인·대장장이 앞에서 E키, 오른쪽 포탈로 출발' : '체력이 회복됐어요', life: 2, max: 2, color: '#ffe14d' };
+  banner = { text: '마을', sub: first ? (isTouchUi() ? '상인 앞에서 대화 버튼, 오른쪽 포탈로 출발' : '상인 앞에서 E키, 오른쪽 포탈로 출발') : '체력이 회복됐어요', life: 2, max: 2, color: '#ffe14d' };
   uiDirty = true;
   saveState();
 }
@@ -1102,6 +1153,7 @@ function enterBoss() {
   const m = spawnMonster(reg.boss, { x: 236, plat: null }, true);
   m.intro = 1.4; m.face = -1;
   world.hasBoss = true; world.total = 0;
+  if (willNow()) toast(`도전 의지 ${willN}단계! 공격력 +${Math.round(willN * WILL_ATK * 100)}% · 받는 피해 -${Math.round(willN * WILL_DEF * 100)}%`, '#ffb35a');
   Sound.setTrack('b' + regionIndex(S.stage)); sfx.bossIntro();
   sfx.boss();
   banner = { text: reg.boss.final ? 'TRUE FINAL BOSS' : reg.boss.gate ? 'FINAL BOSS' : reg.boss.divine ? 'DIVINE BOSS' : 'BOSS', sub: `${reg.boss.name} · ${BOSS_PATTERNS[reg.boss.pattern].desc}`, life: 2.2, max: 2.2, color: '#ff5a5a' };
@@ -1191,8 +1243,8 @@ function spawnMonster(def, pt, boss, mini) {
   const m = {
     name: def.name, type: def.type, boss, scale, ty, w, h,
     sprite: getSprite(def.type, def.ov),
-    x: pt.x - w / 2, y: ty.fly ? baseY - 60 - rand(0, 20) : baseY - h,
-    homeX: pt.x, homeY: baseY - 60,
+    x: pt.x - w / 2, y: ty.fly ? Math.max(20, baseY - 60 - rand(0, 20)) : baseY - h,
+    homeX: pt.x, homeY: Math.max(26, baseY - 60),   // v0.40: 높은 발판 위 비행 몬스터가 화면 밖에 떠 있던 문제
     vy: 0, kx: 0, onGround: !ty.fly, plat: pt.plat,
     maxHp: st.hp * ty.hpM, hp: st.hp * ty.hpM, atk: st.atk, def: st.def, gold: st.gold, hard: isHard(),
     flash: 0, stun: 0, contactCd: 0.5, hopT: rand(0.3, 1), t: rand(0, 6), hopVx: 0,
@@ -1226,7 +1278,7 @@ function updateMonsters(dt) {
     m.squash = Math.max(0, (m.squash || 0) - dt * 7);
     const mcx = m.x + m.w / 2;
     const dx = tgtCx() - mcx, dy = (tgtY() + hero.h) - (m.y + m.h);
-    const aggro = (aiT || !hero.dead) && Math.abs(dx) < (m.boss ? 230 : 150) && Math.abs(dy) < (m.ty.fly ? 90 : 46);
+    const aggro = (aiT || !hero.dead) && Math.abs(dx) < (m.boss ? 230 : 150) && Math.abs(dy) < (m.ty.fly ? 135 : 46);
     if (m.patrolT <= 0) { m.patrolDir *= -1; m.patrolT = rand(1.5, 3.5); }
     const dir = aggro ? Math.sign(dx) || 1 : m.patrolDir;
     let vx = 0;
@@ -1325,6 +1377,7 @@ function damageMon(m, mult, knockDir, knock = 1, proc = true) {
   }
   if (m.vulnT > 0) mult *= 1.3;
   if (autoActive()) mult *= autoDmg();
+  mult *= 1 + WILL_ATK * willNow();
   if (hero.rageT > 0 && !allyHitting) mult *= hero.rageMul || 1;
   if (!TR && !allyHitting && S.buff.atk && S.buff.atk.t > 0) mult *= 1 + S.buff.atk.v;
   if (!TR && !allyHitting) mult *= passiveDmgMul(m);
@@ -2086,10 +2139,16 @@ function updateDrops(dt) {
 function heroBox() { return { x: hero.x, y: hero.y, w: hero.w, h: hero.h }; }
 function heroHurtBox() { return { x: hero.x + 2, y: hero.y + 5, w: hero.w - 4, h: hero.h - 6 }; }   // 보스 공격 판정
 
+// v0.40: 도전 의지 — 같은 보스에게 질 때마다 조금씩 강해져요 (깨면 사라져요)
+const WILL_MAX = 5, WILL_ATK = 0.08, WILL_DEF = 0.06;
+let willN = 0, willStage = 0;
+const willOk = () => scene === 'boss' && !TR && !world.trial && !world.rush && !EN.on && !isHard() && !Multi.active();
+const willNow = () => (willN && willStage === S.stage && willOk() ? willN : 0);
 function damageHero(dmg, fromX, color = '#ff5a5a') {
   if (devOn('god')) { hero.inv = 0.3; floaters.push({ x: heroCx(), y: hero.y - 6, text: '무적', color: '#73eff7', size: 9, life: 0.5, max: 0.5 }); return false; }
   dmg *= 1 - stats.guard;
   dmg *= setHurtMul();
+  dmg *= 1 - WILL_DEF * willNow();
   if (!TR && S.buff.def && S.buff.def.t > 0) dmg *= 1 - S.buff.def.v;
   if (hero.shield > 0) { const a = Math.min(hero.shield, dmg); hero.shield -= a; dmg -= a; floaters.push({ x: heroCx() + 8, y: hero.y - 14, text: '보호막', color: '#fff4c2', size: 8, life: 0.5, max: 0.5 }); if (dmg <= 0) { hero.inv = 0.5; sfx.hit(); return false; } }
   hero.hp -= dmg;
@@ -2109,6 +2168,7 @@ function damageHero(dmg, fromX, color = '#ff5a5a') {
   if (hero.hp <= 0 && setTryRevive()) return false;
   if (hero.hp <= 0) {
     hero.hp = 0; hero.dead = true; hero.deadT = 0;
+    if (willOk()) { willN = willStage === S.stage ? Math.min(WILL_MAX, willN + 1) : 1; willStage = S.stage; }
     sfx.die();
     Sound.setTrack(null);
     return true;
@@ -2118,7 +2178,7 @@ function damageHero(dmg, fromX, color = '#ff5a5a') {
 function hurtHero(m) {
   const mult = m.dash > 0 ? 1.6 : 1;
   const dmg = Math.max(1, dmgCalc(m.atk, stats.def) * mult * rand(0.9, 1.1));
-  if (damageHero(dmg, m.x + m.w / 2)) { log(`${m.name}에게 쓰러졌습니다... 마을로 돌아갑니다.`, 'bad'); return; }
+  if (damageHero(dmg, m.x + m.w / 2)) { log(`${m.name}에게 쓰러졌습니다...`, 'bad'); return; }
   setOnHurtBy(m);
   if (stats.thorns > 0 && !m.dead) {
     const r = dmg * stats.thorns;
@@ -2187,6 +2247,8 @@ function attack() {
   }
 }
 
+const isTouchUi = () => document.body.classList.contains('touch-mode');
+const enterKey = () => (isTouchUi() ? '' : ' (Enter)');
 function updateHero(dt) {
   if (hero.dead) {
     hero.deadT += dt;
@@ -2198,7 +2260,7 @@ function updateHero(dt) {
       const wasAuto = S.auto.on && !world.trial && !world.rush, st = S.stage;
       if (!wasAuto && retryOk()) {
         hero.waitRetry = true; uiDirty = true;
-        banner = { text: '쓰러졌어요...', sub: scene === 'boss' ? '아래 "보스 다시 도전" (Enter) 또는 "마을로"' : '아래 "다시하기" (Enter) 또는 "마을로"', life: 3, max: 3, color: '#ff7a7a' };
+        banner = { text: '쓰러졌어요...', sub: scene === 'boss' ? `아래 "보스 다시 도전"${enterKey()} 또는 "마을로"` : `아래 "다시하기"${enterKey()} 또는 "마을로"`, life: 3, max: 3, color: '#ff7a7a' };
         return;
       }
       enterTown();
@@ -3094,7 +3156,7 @@ function drawTerrain(reg, ri) {
       for (let x = a + 2; x < b - 2; x += 6) ctx.fillRect(x, GROUND + 10 + Math.round(Math.sin(T * 3 + x) * 1.5), 3, 1);
       if (Math.random() < 0.05) parts.push({ x: rand(a, b), y: GROUND + 8, vx: 0, vy: rand(-50, -25), g: 60, life: 0.8, max: 0.8, color: '#ffcd75', size: 1 });
     } else {
-      ctx.fillStyle = '#1a1628'; ctx.fillRect(a, GROUND, b - a, 4);
+      ctx.fillStyle = shade(reg.dirt); ctx.globalAlpha = 0.5; ctx.fillRect(a, GROUND + 3, 3, H - GROUND); ctx.fillRect(b - 3, GROUND + 3, 3, H - GROUND); ctx.globalAlpha = 0.25; ctx.fillRect(a + 3, GROUND + 6, 3, H - GROUND); ctx.fillRect(b - 6, GROUND + 6, 3, H - GROUND); ctx.globalAlpha = 1;
     }
     ctx.fillStyle = reg.groundDark;
     ctx.fillRect(a - 2, GROUND, 2, H - GROUND); ctx.fillRect(b, GROUND, 2, H - GROUND);
@@ -3506,11 +3568,7 @@ function draw() {
   const reg = REGIONS[ri];
   if (scene === 'town' || scene === 'title') { ctx.drawImage(getTownSky(W, H, GROUND), 0, 0); ctx.drawImage(getTownStreet(TOWN_W, H, GROUND), -cam, 0); }
   else {
-    // 하늘·언덕은 천천히, 땅은 같은 속도로 (원근감)
-    const bg = getBackground(ri, W, H, GROUND);
-    const o1 = -((cam * 0.4) % W), o2 = -(cam % W);
-    for (const o of [o1, o1 + W]) ctx.drawImage(bg, 0, 0, W, GROUND, Math.round(o), 0, W, GROUND);
-    for (const o of [o2, o2 + W]) ctx.drawImage(bg, 0, GROUND, W, H - GROUND, Math.round(o), GROUND, W, H - GROUND);
+    drawBackground(ctx, ri, cam, W, H, GROUND, T, gfx.low);   // v0.40: 하늘·구름·언덕·땅이 층마다 다른 속도로 (원근감)
   }
   for (const p of world.amb) { ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.amb === 'leaf' ? 2 : 1, p.amb === 'snow' ? 2 : 1); }
 
@@ -3640,6 +3698,8 @@ function drawHUD() {
   drawObjective();
   // v0.22: 막대 옆에 HP / ST / EXP 글자
   // v0.25.1: 체력 숫자는 막대 안에
+  const under = hero.y < 46 && hero.x - cam < 132 && inCombat();   // v0.40: 높은 발판에 올라가 HUD에 가리면 흐리게
+  if (under) ctx.globalAlpha = 0.35;
   text('HP', 6, 17, '#7fd34a', 7);
   bar(22, 16, 90, 9, hero.hp / stats.hp, '#38b764');
   text(`${fmt(hero.hp)} / ${fmt(stats.hp)}`, 67, 17, '#ffffff', 7, 'center');
@@ -3649,6 +3709,15 @@ function drawHUD() {
   text('EXP', 6, 35, '#73eff7', 6);
   bar(22, 36, 60, 3, xpR, '#73eff7');
   text(S.lv >= LEVEL_MAX ? 'MAX' : Math.floor(xpR * 100) + '%', 86, 35, '#a9e8f0', 6);
+  ctx.globalAlpha = 1;
+  // v0.40: 몬스터가 몇 마리 안 남았는데 화면에 없으면 방향을 알려줘요
+  if (scene === 'field' && !world.cleared) {
+    const left = world.mons.filter(m => !m.dead);
+    if (left.length && left.length <= 3 && !left.some(m => m.x + m.w > cam && m.x < cam + W)) {
+      const m = left.sort((a, b) => Math.abs(a.x - hero.x) - Math.abs(b.x - hero.x))[0], rt = m.x > hero.x, nud = Math.round(Math.sin(T * 6) * 2);
+      text(rt ? `${left.length}마리 남음 ▶` : `◀ ${left.length}마리 남음`, rt ? W - 6 + nud : 6 + nud, 92, '#ff9f9f', 9, rt ? 'right' : 'left');
+    }
+  }
   // v0.39 체력 낮으면 회복 안내 (처음 1회)
   if (inCombat() && !S.auto.on && hero.hp > 0 && hero.hp < stats.hp * 0.35 && (S.items.potion || 0) > 0) tutTip('lowHp');
 
@@ -3672,12 +3741,12 @@ function drawHUD() {
     else if (!boss && scene === 'field') {
       const k = Math.min(world.kills, world.total);
       bar(W / 2 - 40, 19, 80, 4, k / Math.max(1, world.total), '#ffe14d');
-      text(`${k} / ${world.total}${world.hasBoss ? (world.bossDead ? ' · 보스 처치' : ' + 보스') : ''}`, W / 2, 25, '#f0e0a0', 8, 'center');
+      text(`처치 ${k} / ${world.total}${world.hasBoss ? (world.bossDead ? ' · 보스 처치' : ' + 보스') : ''}`, W / 2, 25, '#f0e0a0', 8, 'center');
     }
     if (boss) {
       text(boss.name + (boss.partyN > 1 ? ` · 파티 ${boss.partyN}명` : ''), W - 6, 4, '#ff7a7a', 10, 'right');
-      bar(W - 126, 17, 120, 6, boss.hp / boss.maxHp, '#e43b44');
-      text(`${fmt(boss.hp)}/${fmt(boss.maxHp)}`, W - 6, 25, '#f0c8c8', 8, 'right');
+      bar(W - 126, 17, 120, 9, boss.hp / boss.maxHp, '#e43b44');
+      text(`${fmt(boss.hp)} / ${fmt(boss.maxHp)}`, W - 66, 18, '#ffffff', 7, 'center');
     }
     // DPS (필드는 미니맵 아래, 보스방은 보스 체력 아래)
     if (S.dpsOn && !TR) { const v = dpsNow(), y = scene === 'boss' ? 36 : (boss ? 46 : 16); text(`DPS ${fmtDmg(v)}`, W - 6, y, '#ffcd75', 8, 'right'); if (dpsPeak > 0) text(`최고 ${fmtDmg(dpsPeak)}`, W - 6, y + 9, '#a08a60', 7, 'right'); }
@@ -3706,6 +3775,12 @@ function drawHUD() {
     ctx.globalAlpha = 1;
   });
 
+  if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 0.6})`; ctx.fillRect(0, 0, W, H); }
+  if (critFlash > 0) { ctx.fillStyle = `rgba(255,255,255,${critFlash * 4})`; ctx.fillRect(0, 0, W, H); }
+  if (hero.dead) {
+    ctx.fillStyle = 'rgba(26,28,44,0.55)'; ctx.fillRect(0, 0, W, H);
+    if (!banner) text('쓰러졌다...', W / 2, 70, '#ff5a5a', 16, 'center');
+  }
   if (banner) {
     ctx.globalAlpha = Math.min(1, (banner.life / banner.max) * 3);
     ctx.fillStyle = 'rgba(26,28,44,0.7)';
@@ -3713,12 +3788,6 @@ function drawHUD() {
     text(banner.text, W / 2, 62, banner.color, 14, 'center');
     if (banner.sub) text(banner.sub, W / 2, 80, '#e8e6f0', 9, 'center');
     ctx.globalAlpha = 1;
-  }
-  if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 0.6})`; ctx.fillRect(0, 0, W, H); }
-  if (critFlash > 0) { ctx.fillStyle = `rgba(255,255,255,${critFlash * 4})`; ctx.fillRect(0, 0, W, H); }
-  if (hero.dead) {
-    ctx.fillStyle = 'rgba(26,28,44,0.55)'; ctx.fillRect(0, 0, W, H);
-    text('쓰러졌다...', W / 2, 70, '#ff5a5a', 16, 'center');
   }
 }
 
@@ -3769,7 +3838,7 @@ function statLines(it) {
 }
 const costBtn = (label, cost, attrs = '', cls = '') => `<button class="${cls}" data-cost="${cost}" ${attrs} ${S.gold < cost ? 'disabled' : ''}>${label} · ${fmt(cost)}G</button>`;
 const lockedMsg = (who, what) => `<div class="locked-box"><div class="lock-icon"></div><b>${who}</b>에게 가야 ${what}을 이용할 수 있어요.<br>
-  ${scene === 'town' ? `마을에서 ${who} 앞에 서서 <b>E</b>키를 눌러 주세요.` : '마을로 돌아가서 말을 걸어 주세요.'}
+  ${scene === 'town' ? `마을에서 ${who} 앞에 서서 ${isTouchUi() ? '<b>대화</b> 버튼을' : Kb('talk') + '키를'} 눌러 주세요.` : '마을로 돌아가서 말을 걸어 주세요.'}
   ${inCombat() ? '<br><button data-go="town" class="ghost small">마을로 돌아가기</button>' : ''}</div>`;
 
 // ---------- 가방 ----------
@@ -4152,7 +4221,7 @@ function renderSettings() {
     <section><div class="set-row"><button class="small" id="btn-look">외형 바꾸기</button><button class="small" id="btn-review">⭐ 평가하기</button><button class="ghost small" id="btn-changelog2">업데이트 내역</button><button class="ghost small" id="btn-tut-again">튜토리얼 다시 보기</button></div>
       <div class="set-row"><button class="ghost small" id="btn-story-intro">시작 스토리 다시 보기</button><button class="ghost small" id="btn-story-end" ${S.trueEnding ? '' : 'disabled title="100스테이지를 깨면 볼 수 있어요"'}>엔딩 다시 보기${S.trueEnding ? '' : ' 🔒'}</button></div></section>
     <section><h4>🎁 쿠폰 코드</h4>
-      <div class="set-row"><input type="text" id="redeem-code" placeholder="코드 입력 (예: kirby)" maxlength="24" autocomplete="off" style="flex:1"><button class="small" id="btn-redeem">입력</button></div>
+      <div class="set-row"><input type="text" id="redeem-code" placeholder="코드 입력" maxlength="24" autocomplete="off" style="flex:1"><button class="small" id="btn-redeem">입력</button></div>
       <p class="hint">광고·공지의 코드를 입력하면 보상을 받아요 (코드당 1회).</p></section>
     ${ctrlMode !== 'touch' ? `<section><h4>조작 키</h4>${keysHTML()}</section>` : ''}
     <section><h4>자동 사냥</h4>
@@ -6114,6 +6183,7 @@ $('version').textContent = VERSION;
 $('title-version').textContent = VERSION;
 let last = performance.now();
 let frameErrT = 0;
+let onTitleCls = null;
 function frame(now) {
   // v0.23: 한 프레임에서 오류가 나도 게임이 멈추지 않게 (다음 프레임은 꼭 예약)
   requestAnimationFrame(frame);
@@ -6127,6 +6197,7 @@ function frame(now) {
     if (slowT > 0) slowT -= raw;
     critFlash = Math.max(0, critFlash - raw);
     Multi.tick();
+    if ((scene === 'title') !== onTitleCls) { onTitleCls = scene === 'title'; document.body.classList.toggle('on-title', onTitleCls); }
     draw();
     if (uiDirty) uiFlush(now);
     updateHeader();
