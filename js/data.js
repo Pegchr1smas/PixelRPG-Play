@@ -3,7 +3,7 @@
 //  "너무 어렵다/쉽다" 싶으면 이 파일의 숫자만 바꿔도 됩니다.
 // =====================================================================
 
-const VERSION = 'v0.50';
+const VERSION = 'v0.51';
 
 // ---------- 스테이지 ----------
 const KILLS_PER_STAGE = 10;   // 스테이지마다 잡아야 하는 몬스터 수
@@ -921,6 +921,9 @@ const CREDITS = [
   ['', ['THANK YOU FOR PLAYING']],
 ];
 const CHANGELOG = [
+  { v: 'v0.51', items: [
+    '🌐 <b>영어 버전</b>이 생겼어요! 첫 화면의 🌐 버튼이나 설정에서 언제든 바꿀 수 있어요',
+  ], en: ['🌐 The game is now available in <b>English</b>! Switch languages from the title screen or in Settings.', 'Older update notes are only in Korean.'] },
   { v: 'v0.50', items: [
     '🖥️ <b>PC용 실행 파일</b>이 생겼어요. 설치 없이 더블클릭으로 켜고, 인터넷이 없어도 할 수 있어요',
     'PC 버전은 세이브를 파일로도 남겨요. 웹에서 하던 캐릭터는 설정의 <b>세이브 코드 보기</b>로 옮길 수 있어요',

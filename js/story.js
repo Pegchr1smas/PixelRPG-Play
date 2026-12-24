@@ -11,9 +11,9 @@ const Story = (() => {
   let panels = [], idx = 0, page = 0, shown = 0, t = 0, pt = 0, onDone = null, typing = false, autoT = 0, lastNow = 0, raf = 0, track = null;
 
   // 받침 따라 은/는, 이/가
-  const josa = (w, a, b) => { const c = (w || '').charCodeAt((w || '').length - 1); return w + (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? a : b); };
+  const josa = (w, a, b) => { if (LANG === 'en') return w; const c = (w || '').charCodeAt((w || '').length - 1); return w + (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? a : b); };
   const nm = () => S.name || '용사';
-  const fill = s => s.replace(/\{이름은\}/g, josa(nm(), '은', '는')).replace(/\{이름이\}/g, josa(nm(), '이', '가')).replace(/\{이름\}/g, nm());
+  const fill = s => T_(s).replace(/\{이름은\}/g, josa(nm(), '은', '는')).replace(/\{이름이\}/g, josa(nm(), '이', '가')).replace(/\{이름\}/g, nm());
 
   // ---------- 그리기 도우미 ----------
   function spr(img, x, y, s = 2, flip = false, a = 1) {

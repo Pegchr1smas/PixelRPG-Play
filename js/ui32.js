@@ -81,7 +81,7 @@ function drawHUDHD() {
     }
     if (S.dpsOn && !TR) { const v = dpsNow(), y = scene === 'boss' ? 32 : boss ? 49 : 21; text(`초당 ${fmtDmg(v)}`, RW - 6, y, UC.brassL, 7, 'right'); if (dpsPeak > 0) text(`최고 ${fmtDmg(dpsPeak)}`, RW - 6, y + 9, UC.mute, 6, 'right'); }
   }
-  let ob = null; try { ob = level.vault ? null : nextObjective(); } catch (e) { ob = null; } if (ob) { const w = Math.min(250, 20 + ob.length * 7.2); plate(W / 2 - w / 2, obY + 2, w, 12, 0.8); text(ob, W / 2, obY + 4, UC.brassL, 7, 'center', false); }
+  let ob = null; try { ob = level.vault ? null : nextObjective(); } catch (e) { ob = null; } if (ob) { ob = T_(ob); let os = 7; while (os > 5.5 && textW(ob, os) > 226) os -= 0.5; const w = Math.min(250, textW(ob, os) + 16); plate(W / 2 - w / 2, obY + 2, w, 12, 0.8); text(ob, W / 2, obY + 4, UC.brassL, os, 'center', false); }
   popups.forEach((p, i) => { const y = Math.max(46, by + 4) + i * 16, pc = p.mat ? (ITEM_DEFS[p.mat].rainbow ? rainbow(0) : ITEM_DEFS[p.mat].color) : RARITIES[p.it.rarity].color; ctx.globalAlpha = Math.min(1, p.life * 2); plate(4, y - 1, 118, 15, 0.8); _pxR(pc, 5, y, 2, 13); const ic = p.mat ? itemDefIcon(p.mat) : itemIcon(p.it); ctx.imageSmoothingEnabled = !!ic.hd; ctx.drawImage(ic, 9, y, 13, 13); ctx.imageSmoothingEnabled = false; text(p.text, 26, y + 2, pc, 7); ctx.globalAlpha = 1; });
   if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.6, flashT * 0.5)})`; ctx.fillRect(0, 0, W, H); }
   if (critFlash > 0) { ctx.fillStyle = `rgba(255,255,255,${critFlash * 3})`; ctx.fillRect(0, 0, W, H); }

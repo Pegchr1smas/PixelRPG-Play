@@ -13,6 +13,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function fmt(n) {
   n = Math.floor(n);
   if (n < 10000) { if (n < 1000 && n > -1000) return '' + n; const a = Math.abs(n), s = '' + (a % 1000); return (n < 0 ? '-' : '') + Math.floor(a / 1000) + ',' + '000'.slice(s.length) + s; }
+  if (LANG === 'en') { for (const [v, u] of [[1e15, 'Q'], [1e12, 'T'], [1e9, 'B'], [1e6, 'M']]) if (n >= v) return (n / v).toFixed(1) + u + '\u2009'; if (n >= 1e4) return (n / 1e3).toFixed(1) + 'K\u2009'; }
   if (n < 1e8) return (n / 1e4).toFixed(1) + '만';
   if (n < 1e12) return (n / 1e8).toFixed(1) + '억';
   return (n / 1e12).toFixed(1) + '조';
@@ -918,7 +919,7 @@ function renderTitle() {
     const st = readSlot(i);
     if (!st) { cards.push(`<div class="slot-card empty"><div class="slot-no">${i}</div><div class="slot-info">빈 슬롯</div><button data-t="new" data-slot="${i}" class="small">새 캐릭터</button></div>`); continue; }
     const w = st.eq.weapon;
-    const date = st.lastPlayed ? new Date(st.lastPlayed).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+    const date = st.lastPlayed ? new Date(st.lastPlayed).toLocaleString(LANG === 'en' ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
     cards.push(`<div class="slot-card">
       <div class="slot-no">${i}</div>
       <div class="slot-icon">${w ? `<img src="${itemIconURL(w)}" alt="">` : ''}</div>
@@ -936,7 +937,7 @@ function renderTitle() {
       <div class="btns"><input id="bk-name" placeholder="캐릭터 이름" maxlength="${NAME_MAX}" value="${escapeHtml(bk.name)}" style="flex:1">
       <button data-t="bkload" class="small">${bk.loading ? '찾는 중...' : '찾기'}</button></div>
       ${bk.slots ? (bk.slots.length ? bk.slots.map(s => `<div class="bk-row">
-        <span><b>${s.meta && s.meta.name ? escapeHtml(String(s.meta.name)) : bk.name}</b> ${s.meta && CLASSES[s.meta.cls] ? CLASSES[s.meta.cls].name : ''} Lv.${s.meta ? s.meta.lv || '?' : '?'} · 스테이지 ${s.meta ? s.meta.maxStage || '?' : '?'}${s.meta && s.meta.endlessBest ? ` · 무한 ${s.meta.endlessBest}층` : ''} · ${s.t ? new Date(s.t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</span>
+        <span><b>${s.meta && s.meta.name ? escapeHtml(String(s.meta.name)) : bk.name}</b> ${s.meta && CLASSES[s.meta.cls] ? CLASSES[s.meta.cls].name : ''} Lv.${s.meta ? s.meta.lv || '?' : '?'} · 스테이지 ${s.meta ? s.meta.maxStage || '?' : '?'}${s.meta && s.meta.endlessBest ? ` · 무한 ${s.meta.endlessBest}층` : ''} · ${s.t ? new Date(s.t).toLocaleString(LANG === 'en' ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</span>
         <select class="bk-to" data-src="${s.slot}">${[1, 2, 3].map(i => `<option value="${i}">${i}번 슬롯에</option>`).join('')}</select>
         <button data-t="bkrestore" data-slot="${s.slot}" class="small">복원</button></div>`).join('') : '<div class="hint">그 이름으로 저장된 백업이 없어요.</div>') : '<div class="hint">서버에 접속해서 플레이하면 자동으로 백업돼요. 이름을 넣고 찾아보세요.</div>'}
     </details>` : '';
@@ -4340,6 +4341,7 @@ function renderSettings() {
       <div id="code-now"></div>
       <div class="set-row"><label class="toggle"><input type="checkbox" id="opt-shake" ${S.shakeOn ? 'checked' : ''}><span></span>화면 흔들림</label></div>
       <div class="set-row"><label class="toggle"><input type="checkbox" id="opt-autopot" ${S.autoPotion !== false ? 'checked' : ''}><span></span>자동 사냥 중 물약 자동 구매 (최대 5개, 골드의 30%까지)</label></div>
+      <div class="set-row" data-ko="1">🌐 Language · 언어 <select onchange="setLang(this.value)"><option value="ko" ${LANG === 'ko' ? 'selected' : ''}>한국어</option><option value="en" ${LANG === 'en' ? 'selected' : ''}>English</option></select></div>
       <div class="set-row">조작 방식 <select id="opt-ctrl"><option value="kb" ${ctrlMode === 'kb' ? 'selected' : ''}>키보드</option><option value="touch" ${ctrlMode === 'touch' ? 'selected' : ''}>터치 (모바일)</option></select></div>
       ${ctrlMode === 'touch' ? `<div class="set-row"><label class="toggle"><input type="checkbox" id="opt-lefty" ${touchUi.lefty ? 'checked' : ''}><span></span>왼손잡이 (공격 버튼을 왼쪽에)</label></div>` : ''}
       ${ctrlMode === 'touch' ? `<div class="set-row">이동 방식 <select id="opt-stick"><option value="1" ${touchUi.stick !== 0 ? 'selected' : ''}>스틱 (화면 아무 데나 밀기)</option><option value="0" ${touchUi.stick === 0 ? 'selected' : ''}>◀ ▶ 버튼</option></select></div>
@@ -5463,7 +5465,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-stagesel]'
 // ===================== v0.10: 업데이트 내역 =====================
 function openChangelog() {
   const unspoil = t => t.replace(/창조신의 그림자/g, boss100Name()).replace(/종말의 거신/g, boss80Name());
-  $('changelog-body').innerHTML = CHANGELOG.map((c, i) => `<section class="${i === 0 ? 'cl-new' : ''}"><h4>${c.v}${i === 0 ? ' <span class="tag">최신</span>' : ''}</h4><ul>${c.items.map(t => `<li>${unspoil(t)}</li>`).join('')}</ul></section>`).join('');
+  $('changelog-body').innerHTML = CHANGELOG.map(c => (LANG === 'en' ? { v: c.v, items: c.en } : c)).filter(c => c.items).map((c, i) => `<section class="${i === 0 ? 'cl-new' : ''}"><h4>${c.v}${i === 0 ? ' <span class="tag">최신</span>' : ''}</h4><ul>${c.items.map(t => `<li>${unspoil(t)}</li>`).join('')}</ul></section>`).join('');
   $('changelog-modal').classList.remove('hide');
 }
 $('btn-close-changelog').addEventListener('click', () => { $('changelog-modal').classList.add('hide'); canvas.focus(); });
