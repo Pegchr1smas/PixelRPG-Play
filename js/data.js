@@ -3,7 +3,7 @@
 //  "너무 어렵다/쉽다" 싶으면 이 파일의 숫자만 바꿔도 됩니다.
 // =====================================================================
 
-const VERSION = 'v0.51';
+const VERSION = 'v0.52';
 
 // ---------- 스테이지 ----------
 const KILLS_PER_STAGE = 10;   // 스테이지마다 잡아야 하는 몬스터 수
@@ -836,7 +836,7 @@ const FINAL_BOSS_HP = 1.4, FINAL_BOSS_ATK = 1.15;   // 100스테이지 최종 �
 // ---------- 외형 ----------
 const HAIR_STYLES = ['기본', '뾰족 머리', '긴 머리', '포니테일', '앞머리'];
 const HAIR_COLORS = ['#5a3a1e', '#1a1c2c', '#e8c070', '#b13e53', '#f4f4f4', '#41a6f6', '#7fd34a', '#b25df0'];
-const SKIN_COLORS = ['#ffcd9e', '#ffe0c8', '#f2b48a', '#d08a5a', '#9a5a3a'];
+const SKIN_COLORS = ['#ffcd9e', '#ffe0c8', '#f2b48a', '#d08a5a', '#9a5a3a', '#6e3e2a', '#a8d89a', '#a8c4f0', '#d8b4ec', '#c8ccd8'];
 const EYE_COLORS = ['#29366f', '#3a2a1a', '#257179', '#b13e53', '#5d275d', '#ffe14d'];
 const CLOTH_COLORS = ['#c8a878', '#5a7ab8', '#b13e53', '#38b764', '#5d275d', '#333c57', '#ffcd75', '#f4f4f4'];
 const LOOK_PARTS = [
@@ -847,7 +847,8 @@ const LOOK_PARTS = [
   { k: 'ec', name: '눈 색', list: EYE_COLORS, color: true },
   { k: 'cc', name: '옷 색', list: CLOTH_COLORS, color: true },
 ];
-const defaultLook = () => ({ sex: 0, hs: 0, hc: 0, sc: 0, ec: 0, cc: 0 });
+// v0.52: 색은 번호(목록)나 '#rrggbb'(직접 고른 색), -1은 자동
+const defaultLook = () => ({ sex: 0, hs: 0, hc: 0, sc: 0, ec: 0, cc: 0, h2: -1, es: 0, eo: -1, eb: 0, mo: 0, fd: 0, gl: 0, bd: 0, er: 0, cp: 0, c2: -1, sl: 0, bt: 0, pc: -1, bc: -1, nk: 0, hh: 0, ha: 0, hg: 0 });
 
 // ---------- 도전과제 ----------
 // v: 지금 진행도, goal: 목표, hidden: 달성 전까지 ???, reward: 보상
@@ -921,6 +922,12 @@ const CREDITS = [
   ['', ['THANK YOU FOR PLAYING']],
 ];
 const CHANGELOG = [
+  { v: 'v0.52', items: [
+    '🎨 <b>외형 꾸미기</b>가 훨씬 자세해졌어요! 머리 모양 16가지, 눈·눈썹·입·안경·수염·귀·얼굴 장식, 윗옷 무늬·소매·아래옷·목 장식까지',
+    '🌈 색을 마음대로 고를 수 있어요. 머리끝 색이나 양쪽 눈 색을 다르게 할 수도 있어요',
+    '👕 <b>장비 숨기기</b>: 투구·갑옷·장갑을 안 보이게 해서 내가 고른 옷을 입고 싸울 수 있어요 (능력치는 그대로)',
+    '🎲 랜덤 버튼과 코디 저장 3칸. 설정 → 외형 바꾸기에서 언제든 바꿔요',
+  ], en: ['🎨 Much deeper <b>character customization</b>: 16 hairstyles, eyes, brows, mouths, glasses, beards, ears, face details, tops, sleeves, bottoms and neckwear.', '🌈 Pick any color you like, add colored hair tips or give each eye its own color.', '👕 <b>Hide gear</b> to fight in your own outfit. Stats stay the same.', '🎲 Randomize, and save up to 3 looks. Settings → Change look.'] },
   { v: 'v0.51', items: [
     '🌐 <b>영어 버전</b>이 생겼어요! 첫 화면의 🌐 버튼이나 설정에서 언제든 바꿀 수 있어요',
   ], en: ['🌐 The game is now available in <b>English</b>! Switch languages from the title screen or in Settings.', 'Older update notes are only in Korean.'] },

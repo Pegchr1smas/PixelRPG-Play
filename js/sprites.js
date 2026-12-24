@@ -679,14 +679,16 @@ const HAIR_LAYERS = [
   { 4: '....khhhhhhk....', 3: '....khhhhhhk....' },
 ];
 const HAIR_ROWS = HAIR_LAYERS.map(L => Array.from({ length: 16 }, (_, i) => L[i] || '................'));
+const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 function lookPalette(look) {
   const L = look || defaultLook();
-  const c = (arr, i) => arr[Math.max(0, Math.min(arr.length - 1, i | 0))];
+  const c = (arr, i) => (isHex(i) ? i : arr[Math.max(0, Math.min(arr.length - 1, i | 0))]);
   const cloth = c(CLOTH_COLORS, L.cc), skin = c(SKIN_COLORS, L.sc);
   return { h: c(HAIR_COLORS, L.hc), s: skin, n: skin, e: c(EYE_COLORS, L.ec), t: cloth, T: shade(cloth) };
 }
 const _heroCache = new Map();
 function heroSprite(eq, walking, look) {
+  if (look && (look.hh || look.ha || look.hg)) eq = visEq(eq, look);   // v0.52: 숨긴 장비는 안 그려요
   if (!isRetro()) return heroHD(eq, walking, look);   // v0.42: 32칸 새 캐릭터
   if (typeof walking === 'number') walking = walking % 2 === 1;
   const rb = ['helmet', 'armor', 'gloves', 'boots'].some(k => eq[k] && (eq[k].tier === AWAKEN_TIER || eq[k].rarity === MYTH));

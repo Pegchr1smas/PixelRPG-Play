@@ -908,10 +908,10 @@ function renderTitle() {
       <div class="class-grid">${CLASS_KEYS.map(k => `<button class="class-btn ${v.cls === k ? 'sel' : ''}" data-cls="${k}">
         <img src="${itemIconURL({ slot: 'weapon', wtype: CLASSES[k].weapon, tier: 2, rarity: 0 })}" alt=""><b>${CLASSES[k].name}</b><span>${WEAPON_TYPES[CLASSES[k].weapon].name} · ${CLASSES[k].desc}</span></button>`).join('')}</div>
       <div class="t-label">외형</div>
-      <div class="look-wrap" id="new-look">${lookEditorHTML(v.look || (v.look = defaultLook()), 'look-prev-new')}</div>
+      <div id="new-look">${v.look ? '' : ((v.look = defaultLook()), '')}</div>
       <div class="btns"><button id="btn-create" class="big-start small-start">시작하기</button><button data-t="back" class="ghost small">뒤로</button></div>
     </div>`;
-    setTimeout(() => { const n = $('new-name'); if (n) n.focus(); drawLookPreview('look-prev-new', v.look); }, 0);
+    setTimeout(() => { const n = $('new-name'); if (n) n.focus(); mountLook($('new-look'), v.look); }, 0);
     return;
   }
   const cards = [];
@@ -3393,8 +3393,8 @@ function drawHero() {
   if (!ultFx && hero.inv > 0 && hero.inv < 0.7 && Math.floor(hero.inv * 16) % 2 === 0) return;
   const dvn = divineCount(S.eq);
   const infW = S.eq.weapon && S.eq.weapon.tier >= INFINITE_TIER && !TR;
-  if (hd) { if (S.eq.armor) drawHeroBack(S.eq.armor.tier, heroCx(), hsy, hero.face, 1, infW); }
-  else if (S.eq.armor && S.eq.armor.tier >= DIVINE_TIER) drawWings(heroCx(), hsy, hero.face, dvn >= 5, 1, infW);
+  if (hd) { if (S.eq.armor && !S.look.ha) drawHeroBack(S.eq.armor.tier, heroCx(), hsy, hero.face, 1, infW); }
+  else if (S.eq.armor && !S.look.ha && S.eq.armor.tier >= DIVINE_TIER) drawWings(heroCx(), hsy, hero.face, dvn >= 5, 1, infW);
   // 아우라: 장착 장비 중 가장 높은 등급 색으로 테두리 빛
   if (auraR >= 2) {
     const glow = colorSprite(hs, RARITIES[auraR].color);
@@ -3404,7 +3404,7 @@ function drawHero() {
   if (!isRetro()) drawArmorEnch(false);
   drawSpr(hero.inv > 0.65 && !ultFx ? flashSprite(hs) : hs, hsx, hsy, 2, flip);
   drawCostume(hsx, hsy, flip);
-  if (S.eq.helmet && S.eq.helmet.tier >= DIVINE_TIER) (hd ? drawHaloHD : drawHalo)(heroCx(), hsy, 1, infW);
+  if (S.eq.helmet && !S.look.hh && S.eq.helmet.tier >= DIVINE_TIER) (hd ? drawHaloHD : drawHalo)(heroCx(), hsy, 1, infW);
   if (hero.shield > 0) { ctx.globalAlpha = 0.35 + Math.sin(T * 6) * 0.15; ctx.strokeStyle = '#fff4c2'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(heroCx(), hero.y + 14, 13, 18, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
   drawWeapon(hsx, hsy);
   if (infW) drawInfOrbits(heroCx(), hero.y + 14, infStage(S.eq.weapon.lvl));   // v0.34: 무한 무기 위성 아우라
@@ -5473,28 +5473,6 @@ $('btn-changelog').addEventListener('click', openChangelog);
 try { if (localStorage.getItem('prpg-ctrl') && localStorage.getItem('prpg-seen-ver') !== VERSION) { localStorage.setItem('prpg-seen-ver', VERSION); setTimeout(openChangelog, 400); } } catch (e) { /* 무시 */ }
 
 // ===================== v0.10: 외형 =====================
-function lookEditorHTML(look, prevId) {
-  const lockedHc = i => i >= 8 && !(S && S.tower && S.tower.cos && S.tower.cos[i]);
-  return `<canvas class="look-prev" id="${prevId}" width="80" height="80"></canvas><div class="look-parts">${LOOK_PARTS.map(P => `<div class="look-row"><span>${P.name}</span>${P.list.map((v, i) => P.k === 'hc' && lockedHc(i) ? '' :
-    P.color ? `<button class="swatch ${look[P.k] === i ? 'sel' : ''}" data-lk="${P.k}" data-lv="${i}" style="background:${v}" title="${P.name} ${i + 1}"></button>`
-      : `<button class="ghost small look-opt ${look[P.k] === i ? 'sel' : ''}" data-lk="${P.k}" data-lv="${i}">${v}</button>`).join('')}</div>`).join('')}</div>`;
-}
-function drawLookPreview(id, look) {
-  const cv = $(id); if (!cv) return;
-  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 64, 64);
-  const pv = heroSprite({}, false, look); if (pv.hd32) g.drawImage(pv, 10, 3, 40, 40, 0, 0, 80, 80); else g.drawImage(pv, 0, 0, 80, 80);
-}
-function openLook() {
-  $('look-body').innerHTML = `<div class="look-wrap">${lookEditorHTML(S.look, 'look-prev-game')}</div><p class="hint">투구를 쓰면 머리는 일부만 보여요. 멀티에서도 친구에게 그대로 보여요.</p>`;
-  drawLookPreview('look-prev-game', S.look);
-  $('look-modal').classList.remove('hide');
-}
-function lookClick(e, look, prevId, rerender) {
-  const b = e.target.closest('[data-lk]'); if (!b) return;
-  look[b.dataset.lk] = +b.dataset.lv; rerender(); drawLookPreview(prevId, look);
-}
-$('look-body').addEventListener('click', e => lookClick(e, S.look, 'look-prev-game', () => { openLook(); saveState(); }));
-$('title-body').addEventListener('click', e => { if (e.target.closest('#new-look')) lookClick(e, titleView.look, 'look-prev-new', () => { const nm = $('new-name').value; renderTitle(); $('new-name').value = nm; }); });
 $('btn-close-look').addEventListener('click', () => { $('look-modal').classList.add('hide'); canvas.focus(); });
 $('settings-body').addEventListener('click', e => { if (e.target.id === 'btn-tut-again') { closeSettings(); S.tut = { step: 0, done: false, tips: {} }; tutStart = true; enterTown(); } if (e.target.id === 'btn-look') { closeSettings(); openLook(); } if (e.target.id === 'btn-changelog2') { closeSettings(); openChangelog(); } });
 

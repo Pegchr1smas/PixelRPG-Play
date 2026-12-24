@@ -63,59 +63,9 @@ const HD_SH = { w: 'l', l: 'm', m: 'M', M: 'D', D: 'D' };
 const cloth5 = c => ({ w: lit(c, 0.45), l: lit(c, 0.2), m: c, M: lit(c, -0.25), D: lit(c, -0.5), k: HD_INK });
 const HEAD_HW = [5, 6, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 6, 5];
 
-function hdHead(d, L, noHair, female) {
-  const H = cloth5(L.hair), sk = L.skin, sk2 = lit(sk, -0.16), sk3 = lit(sk, -0.38), dy = d.bob || 0;
-  const at = (x, y, c) => d.at(x, y + dy, c);
-  HEAD_HW.forEach((w, j) => { for (let x = -w; x < w; x++) at(x, j, x < -2 && j > 0 && j < 5 ? (j === 2 && x > -7 ? H.w : H.l) : x < 5 ? H.m : H.M); });
-  for (let j = 7; j < 16; j++) { const w = HEAD_HW[j]; for (let x = j < 13 ? -5 : -w + 1; x < (j < 14 ? w - 1 : w); x++) at(x, j, j === 7 || x === w - 2 || j === 15 ? sk2 : sk); }
-  const eD = lit(L.eye, -0.55), eL = lit(L.eye, 0.35);
-  for (const ex of [-2, 3]) { for (let j = 9; j < 13; j++) { at(ex, j, eD); at(ex + 1, j, eD); } at(ex, 9, '#ffffff'); at(ex + 1, 11, L.eye); at(ex, 12, L.eye); at(ex + 1, 12, eL); if (female) { at(ex + (ex < 0 ? -1 : 2), 9, eD); } }
-  at(-4, 12, '#ff9f8f'); at(6, 12, '#ff9f8f'); if (female) { at(-5, 12, '#ffb8a8'); }
-  at(1, 13, sk3);
-  if (noHair) return;
-  // 앞머리: 이마에 삐죽삐죽
-  for (let x = -7; x < 7; x++) { const n = L.hs === 4 ? [2, 3, 3, 2, 1][(x + 10) % 5] : [1, 2, 1, 0][(x + 8) % 4]; for (let j = 0; j < n; j++) at(x, 7 + j, x < 3 ? H.m : H.M); }
-  if (L.hs === 1) [[-7, -2], [-6, -1], [-3, -3], [-2, -2], [-4, -1], [1, -4], [0, -2], [2, -2], [1, -1], [5, -2], [4, -1], [6, -1], [-3, -1], [0, -1], [-8, 1], [8, 1], [9, 0]].forEach(([x, y]) => { for (let j = y; j < 1; j++) at(x, j, x < 1 ? H.l : H.m); });
-  if (female && L.hs !== 2) for (let j = 11; j < 17; j++) { at(-8, j, H.m); at(-7, j, H.l); at(-6, j, H.m); at(7, j, H.M); at(6, j, H.m); }
-}
-function hdBackHair(d, L) {   // 등 뒤로 내려오는 머리 (투구를 써도 보여요)
-  const H = cloth5(L.hair), dy = d.bob || 0;
-  if (L.hs === 2) for (let y = 6; y < 23; y++) { const w = y < 17 ? 10 : 10 - Math.floor((y - 16) / 3); for (let x = -w; x < w; x++) if (Math.abs(x + 0.5) > 5) d.at(x, y + dy, (x + 20) % 4 === 0 ? H.M : x < 0 ? H.m : H.M); }
-  if (L.hs === 3) { const p = [[-9, 3], [-11, 4], [-12, 6], [-13, 8], [-13, 10], [-13, 12], [-12, 14], [-12, 16], [-11, 18]]; p.forEach(([x, y], i) => { const r = i > 6 ? 1 : 2; for (let a = -r; a <= r; a++) for (let b = -1; b <= 1; b++) d.at(x + a, y + b + dy, a < 0 ? H.l : a > 0 ? H.M : H.m); }); d.box(-9, 4 + dy, 2, 2, '#ff5a7a'); }
-}
 const HD_BODY = {
   chest: ['wllllm', 'wllllm', 'llmmmm', 'lmmmmm', 'lmmmmM', 'mmmmMM', 'DDDDDD', 'mMMMMM'], arm: ['lmM', 'lmM', 'lmM', 'mMM'],
 };
-const _hdCache = new Map();
-function heroHD(eq, frame, look) {
-  const Lk = look || defaultLook(), fr = frame === true ? 1 : (frame | 0) & 3;
-  const t = k => (eq && eq[k] ? Math.min(ARMOR_ART.length - 1, eq[k].tier | 0) : -1);
-  const T4 = [t('helmet'), t('armor'), t('gloves'), t('boots')];
-  const key = T4.join(',') + '#' + fr + '#' + [Lk.sex, Lk.hs, Lk.hc, Lk.sc, Lk.ec, Lk.cc].join(',');
-  if (_hdCache.has(key)) return _hdCache.get(key);
-  if (_hdCache.size > 500) _hdCache.clear();
-  const p0 = lookPalette(Lk), L = { hair: p0.h, skin: p0.s, eye: p0.e, hs: Lk.hs | 0 }, female = !!Lk.sex, C = cloth5(p0.t), P = cloth5(female ? p0.T : '#5a4a3a'), B = cloth5('#5a3a26');
-  const d = new Dots(), up = fr % 2 ? 1 : 0; d.bob = up ? -1 : 0;
-  const foot = (x, y) => (y >= 24 && up ? ((fr === 1) === (x < 0) ? -1 : 0) : y < 24 ? d.bob : 0);   // 걷기: 한쪽 발을 들고, 몸이 살짝 들썩
-  const art = (i, k) => { const a = i >= 0 && ARMOR_ART[i][k]; if (a) for (const [x, y, c] of artPixels(a)) { const rx = x - HD_X, ry = y - HD_Y; d.at(rx, ry + (k === 'helmet' || k === 'over' ? d.bob : foot(rx, ry)), c); } };
-  hdBackHair(d, L);
-  // 맨몸 + 옷
-  for (const s of [-1, 1]) for (let j = 0; j < 6; j++) { const pal = j < 2 ? (female ? { l: L.skin, m: L.skin, M: lit(L.skin, -0.16) } : P) : B; const r = j < 2 ? '.lmM' : ['wlmM', 'lmmM', 'lmMM', 'MMDD'][j - 2]; for (let i = 0; i < 4; i++) if (r[i] !== '.') { const x = s < 0 ? -5 + i : 4 - i; d.at(x, 24 + j + foot(x, 24), pal[s < 0 ? r[i] : HD_SH[r[i]]] || pal[r[i]]); } }
-  for (let j = 24; j < 30; j++) { d.at(-1, j, HD_INK); d.at(0, j, HD_INK); }
-  d.half(16 + d.bob, HD_BODY.chest, C, HD_SH);
-  for (const s of [-1, 1]) for (let j = 0; j < 8; j++) for (let i = 0; i < 3; i++) { const c = 'lmM'[i], x = s < 0 ? -10 + i : 9 - i; d.at(x, 17 + j + d.bob, j < 4 ? C[s < 0 ? c : HD_SH[c]] : i === 2 ? lit(L.skin, -0.16) : L.skin); }
-  for (let j = 0; j < 8; j++) { d.at(-7, 17 + j + d.bob, HD_INK); d.at(6, 17 + j + d.bob, HD_INK); }
-  art(T4[1], 'armor'); art(T4[3], 'boots'); art(T4[2], 'gloves');
-  if (female) {   // 치마 (갑옷을 입으면 갑옷 색으로)
-    const pl = T4[1] >= 0 ? ARMOR_PAL[T4[1]] : null, S5 = pl ? { l: pl[1], m: pl[2], M: pl[3], D: pl[4], t: pl[6] } : { l: C.l, m: C.m, M: C.M, D: C.D, t: C.w };
-    [6, 7, 8, 9].forEach((w, j) => { for (let x = -w; x < w; x++) d.at(x, 22 + j + d.bob, j === 3 ? S5.t : (x + 20) % 4 === 0 ? S5.D : x < -2 ? S5.l : x < 3 ? S5.m : S5.M); });
-  }
-  for (let x = -5; x < 5; x++) d.at(x, 16 + d.bob, HD_INK);
-  hdHead(d, L, false, female);
-  art(T4[0], 'helmet'); art(T4[1], 'over');
-  d.outline();
-  const cv = d.canvas(); cv.hd32 = true; _hdCache.set(key, cv); return cv;
-}
 // 32칸 그림을 옛날 16칸 그림(32×32로 그리던 것)과 같은 자리에 맞춰 그려요
 function hdBlit(g, cv, x, y, s = 1, flip = false) {
   g.save(); g.translate(Math.round(x + 16 * s), Math.round(y - 9 * s)); if (flip) g.scale(-1, 1);

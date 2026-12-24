@@ -156,7 +156,7 @@ Multi = (() => {
       wk: hero.walkT > 0 ? 1 : 0, sw: hero.swing > 0 ? Math.round((1 - hero.swing / hero.swingDur) * 100) / 100 : 0,
       rl: hero.roll ? 1 : 0, dd: hero.dead ? 1 : 0, hp: Math.round(hero.hp / stats.hp * 1000) / 1000, pw: Math.round(stats.power || 0), w: hero.w, h: hero.h,
       lk: { helmet: look(S.eq.helmet), armor: look(S.eq.armor), gloves: look(S.eq.gloves), boots: look(S.eq.boots), weapon: w ? [w.tier, w.rarity, w.wtype, w.inf ? 1 : 0, w.lvl || 0, w.ench ? w.ench.k : ''] : null },
-      lo: [S.look.hs, S.look.hc, S.look.sc, S.look.ec, S.look.cc, S.look.sex || 0],
+      lo: lookToNet(S.look),
     }).catch(() => {});
   }
 
@@ -344,16 +344,16 @@ Multi = (() => {
       const lk = pr.lk || {};
       const eq = {};
       for (const k of ['helmet', 'armor', 'gloves', 'boots']) if (Array.isArray(lk[k])) eq[k] = { tier: clamp(+lk[k][0] || 0, 0, MAX_TIER), rarity: clamp(+lk[k][1] || 0, 0, RARITIES.length - 1) };
-      const lo = Array.isArray(pr.lo) ? { hs: +pr.lo[0] || 0, hc: +pr.lo[1] || 0, sc: +pr.lo[2] || 0, ec: +pr.lo[3] || 0, cc: +pr.lo[4] || 0, sex: +pr.lo[5] || 0 } : null;
+      const lo = Array.isArray(pr.lo) ? lookFromNet(pr.lo) : null;
       const hs = heroSprite(eq, pr.wk ? Math.floor(T * 9) % 4 : 0, lo), hd = !isRetro();
       const face = pr.f < 0 ? -1 : 1;
       const hsx = Math.round(s.x + 7 - 16), hsy = Math.round(s.y + 28 - 32);
       shadow(s.x + 7, 18, s.y + 28);
       const peq = Object.assign({}, eq, Array.isArray(lk.weapon) ? { weapon: { tier: +lk.weapon[0] || 0 } } : {});
-      if (hd) { if (eq.armor) drawHeroBack(eq.armor.tier, s.x + 7, hsy, face, pr.dd ? 0.35 : 0.9, peq.weapon && peq.weapon.tier >= INFINITE_TIER, 1.7); }
+      if (hd) { if (eq.armor && !(lo && lo.ha)) drawHeroBack(eq.armor.tier, s.x + 7, hsy, face, pr.dd ? 0.35 : 0.9, peq.weapon && peq.weapon.tier >= INFINITE_TIER, 1.7); }
       else if (eq.armor && eq.armor.tier >= DIVINE_TIER) drawWings(s.x + 7, hsy, face, divineCount(peq) >= 5, pr.dd ? 0.35 : 0.9, (peq.weapon && peq.weapon.tier >= INFINITE_TIER));
       drawSpr(hs, hsx, hsy, 2, face < 0, pr.dd ? 0.35 : 0.92);
-      if (eq.helmet && eq.helmet.tier >= DIVINE_TIER) (hd ? drawHaloHD : drawHalo)(s.x + 7, hsy, pr.dd ? 0.35 : 1, (peq.weapon && peq.weapon.tier >= INFINITE_TIER));
+      if (eq.helmet && !(lo && lo.hh) && eq.helmet.tier >= DIVINE_TIER) (hd ? drawHaloHD : drawHalo)(s.x + 7, hsy, pr.dd ? 0.35 : 1, (peq.weapon && peq.weapon.tier >= INFINITE_TIER));
       // v0.34: 무한 무기 위성 아우라
       if (peq.weapon && peq.weapon.tier >= INFINITE_TIER && !pr.dd && typeof drawInfOrbits === 'function') drawInfOrbits(s.x + 7, s.y + 14, infStage(+lk.weapon[4] || 0));
       // 무기 (글로우·인챈트·강화 이펙트까지 내 캐릭터와 똑같이)
