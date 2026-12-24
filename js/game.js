@@ -4506,7 +4506,7 @@ function renderItems() {
     <div class="detail-card" style="border-color:${d.rainbow ? '#ff4d9d' : d.color}">
       <div class="detail-top">
         <div class="cell big r${itemGrade(selItemKey)} ${TOP_POTIONS.includes(selItemKey) ? 'top-pot' : ''}"><img src="${itemDefIconURL(selItemKey)}" alt=""></div>
-        <div><div class="item-name" style="color:${RARITIES[itemGrade(selItemKey)].color}">${d.name}</div><div class="item-meta"><span style="color:${RARITIES[itemGrade(selItemKey)].color}">${RARITIES[itemGrade(selItemKey)].name}</span> ${d.kind} · ${d.kind === '영구' ? '보유 중' : '보유 ' + S.items[selItemKey] + '개'}</div></div>
+        <div><div class="item-name" style="color:${RARITIES[itemGrade(selItemKey)].color}">${d.name}</div><div class="item-meta"><span style="color:${RARITIES[itemGrade(selItemKey)].color}">${RARITIES[itemGrade(selItemKey)].name}</span> ${d.kind} · ${d.kind === '영구' ? '보유 중' : '보유 ' + (S.items[selItemKey] || 0) + '개'}</div></div>
       </div>
       <div class="sub-stat" style="color:#d8d0ee">${d.desc}</div>
       ${selItemKey === 'potion' ? '<div class="btns"><button data-use="potion" class="small">사용</button></div>' : BUFFS[selItemKey] ? `<div class="btns"><button data-use="${selItemKey}" class="small">사용</button></div>` : ''}

@@ -3,7 +3,7 @@
 //  "너무 어렵다/쉽다" 싶으면 이 파일의 숫자만 바꿔도 됩니다.
 // =====================================================================
 
-const VERSION = 'v0.52';
+const VERSION = 'v0.52.1';
 
 // ---------- 스테이지 ----------
 const KILLS_PER_STAGE = 10;   // 스테이지마다 잡아야 하는 몬스터 수
@@ -922,6 +922,10 @@ const CREDITS = [
   ['', ['THANK YOU FOR PLAYING']],
 ];
 const CHANGELOG = [
+  { v: 'v0.52.1', items: [
+    '🌐 영어판을 1~100스테이지와 모든 모드에서 직접 돌려 보며 잘못된 번역을 고쳤어요 ("Divine 옥좌 100" 같은 것들)',
+    '🐛 소지품에서 다 쓴 버프 물약이 "보유 undefined개"로 보이던 버그를 고쳤어요',
+  ], en: ['🌐 Fixed many wrong or half-translated texts after playing through stages 1-100 and every mode in English.', '🐛 Fixed used-up buff potions showing "undefined" in the inventory.'] },
   { v: 'v0.52', items: [
     '🎨 <b>외형 꾸미기</b>가 훨씬 자세해졌어요! 머리 모양 16가지, 눈·눈썹·입·안경·수염·귀·얼굴 장식, 윗옷 무늬·소매·아래옷·목 장식까지',
     '🌈 색을 마음대로 고를 수 있어요. 머리끝 색이나 양쪽 눈 색을 다르게 할 수도 있어요',

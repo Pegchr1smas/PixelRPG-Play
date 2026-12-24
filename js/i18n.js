@@ -11,29 +11,44 @@ function startEnglish(D) {   // D: [한국어, 영어, 한국어, 영어, ...]
     const k = norm(D[i]), v = D[i + 1]; if (k.startsWith('· ') && v.startsWith('· ')) D.push(k.slice(2), v.slice(2));
     if (!/\{\d\}/.test(k)) { M.set(k, v); continue; }
     const parts = k.split(/\{\d\}/); let n = 0;
-    const w = (parts.join('').match(/[가-힣]/g) || []).length, any = w > 1 ? '(.*?)' : '([^가-힣]*?)';   // 한 글자짜리 틀은 숫자에만
-    P.push({ re: new RegExp('^' + k.split(/(\{\d\})/).map(x => (/^\{\d\}$/.test(x) ? any : esc(x))).join('').replace(/ (\([^()]*\*\?\))$/, ' ?$1') + '$'), v, w: parts.join('').length, lit: parts.reduce((a, b) => (b.length > a.length ? b : a), '') });
+    const w = (parts.join('').match(/[가-힣]/g) || []).length, any = w > 1 || parts.join('').length > 4 ? '(.*?)' : '([^가-힣]*?)';   // 한 글자짜리 틀은 숫자에만
+    P.push({ re: new RegExp('^' + k.split(/(\{\d\})/).map(x => (/^\{\d\}$/.test(x) ? any : esc(x))).join('').replace(/ (\([^()]*\*\?\))$/, '(?: |(?=·)|$)$1').replace(/\((?:\.\*\?|\[\^가-힣\]\*\?)\)(?=개|장 |번|마리|칸|초|층|스테이지|조각|젬)/g, '([\\d,.?·/ ]*?)') + '$'), v, w: parts.join('').length, lit: parts.reduce((a, b) => (b.length > a.length ? b : a), '') });
     const vp = v.split(/\{\d\}/), ord = (v.match(/\{\d\}/g) || []).every(x => x === `{${n++}}`);
     if (ord && vp.length === parts.length) parts.forEach((x, j) => pieces.push([x.trim(), vp[j].trim()]));   // 값 자리에 태그가 들어가 글이 나뉘는 경우
   }
-  for (const [k, v] of pieces) if (H.test(k) && k.length > 1 && !M.has(k)) M.set(k, v);
+  const PM = new Map(); for (const [k, v] of pieces) if (H.test(k) && k.length > 1 && !M.has(k)) PM.set(k, v);   // 태그로 나뉜 조각: 글 전체가 똑같을 때만 써요
   P.sort((a, b) => b.w - a.w);
   const words = [...M.keys()].filter(k => (k.length > 1 || '검활창철은금돌독힘운'.includes(k)) && k.length < 22 && M.get(k)).sort((a, b) => b.length - a.length);
   const W = new RegExp('(?<![가-힣])(?:' + words.map(esc).join('|') + ')(?![가-힣])', 'g');
   let C = new Map();
+  // 여러 방법으로 바꿔 보고, 한국어가 안 남는 첫 결과를 써요 (없으면 가장 적게 남는 것)
+  const left = s => (s.match(/[가-힣]/g) || []).length; let memo = new Map();
   const core = (s, d) => {
-    if (!H.test(s)) return s; const e = M.get(s); if (e !== undefined) return e;
-    const pat = (a, b) => { for (const p of P) { if (p.w < a || p.w >= b || p.lit && !s.includes(p.lit.trim())) continue; const m = p.re.exec(s); if (m) return p.v.replace(/\{(\d)\}/g, (_, n) => tr(m[+n + 1] || '', d + 1)); } return null; };
-    const pre = /^([^가-힣A-Za-z0-9(「"'+\-·]+\s)(.+)$/.exec(s); let r;
-    if (d < 5 && (r = pat(7, 999)) !== null) return r;
-    if (d < 5 && pre) return pre[1] + tr(pre[2], d + 1);
-    const co = /^([^:·]+): (.+)$/.exec(s); if (d < 5 && co) return tr(co[1], d + 1) + ': ' + tr(co[2], d + 1);
-    if (d < 5) for (const sep of [' · ', ' | ', ', ', ': ', ' → ']) if (s.includes(sep)) return s.split(sep).map(x => tr(x, d + 1)).join(sep);
-    if (d < 5 && (r = pat(0, 7)) !== null) return r;
-    return s.replace(W, x => M.get(x));
+    if (!H.test(s)) return s; let e = M.get(s); if (e === undefined && !d) e = PM.get(s); if (e !== undefined) return e;
+    const mk = d + '|' + s, got = memo.get(mk); if (got !== undefined) return got;
+    let best = s.replace(W, x => M.get(x)), bn = left(best); const loose = best; best = null; bn = 1e9;
+    const go = r => { if (r == null) return false; const n = left(r); if (n < bn) { bn = n; best = r; } return !n; };
+    const pat = (a, b) => { for (const p of P) { if (p.w < a || p.w >= b || p.lit && !s.includes(p.lit.trim())) continue; const m = p.re.exec(s); if (m && go(p.v.replace(/\{(\d)\}/g, (_, n) => tr(m[+n + 1] || '', d + 1)))) return true; } return false; };
+    const cut = () => {
+      const a = /^(.*[가-힣][!?.)"]*)(\s?[^가-힣]+)$/.exec(s); if (a && M.get(a[1])) return go(M.get(a[1]) + a[2]);
+      if (/ …$/.test(s)) return go(tr(s.slice(0, -2), d + 1) + ' …');
+      return false;
+    };
+    const head = () => {
+      const pre = /^([^가-힣A-Za-z0-9(「"'+\-·]+\s)(.+)$/.exec(s); return !!pre && go(pre[1] + tr(pre[2], d + 1));
+    };
+    const split = () => {
+      const co = /^([^:·]+): (.+)$/.exec(s); if (co && go(tr(co[1], d + 1) + ': ' + tr(co[2], d + 1))) return true;
+      for (const sep of [' · ', ' | ', ', ', ': ', ' → ']) if (s.includes(sep) && go(s.split(sep).map(x => tr(x, d + 1)).join(sep))) return true;
+      return false;
+    };
+    if (d < 5 && (cut() || pat(7, 999) || head() || split() || pat(0, 7))) { memo.set(mk, best); return best; }
+    if (best === null || left(loose) <= bn) best = loose;
+    memo.set(mk, best); return best;
   };
   const tr = (s, d = 0) => { const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s); return m[1] + core(norm(m[2]), d) + m[3]; };
-  T_ = s => { if (typeof s !== 'string' || !H.test(s)) return s; let r = C.get(s); if (r === undefined) { r = s.includes('\n') ? s.split('\n').map(x => tr(x)).join('\n') : tr(s); if (C.size > 4000) C = new Map(); C.set(s, r); } return r; };
+  const NAME = '\uE000';   // 캐릭터 이름은 번역하지 않아요
+  T_ = s => { if (typeof s !== 'string' || !H.test(s)) return s; let r = C.get(s); if (r === undefined) { let nm = ''; try { nm = S && S.name; } catch (e) { /* 아직 없음 */ } if (!nm || !H.test(nm) || nm.length < 2 || M.has(nm) || !s.includes(nm)) nm = ''; const q = nm ? s.split(nm).join(NAME) : s; memo = new Map(); r = q.includes('\n') ? q.split('\n').map(x => tr(x)).join('\n') : tr(q); if (nm) r = r.split(NAME).join(nm); if (C.size > 4000) C = new Map(); C.set(s, r); } return r; };
   // 캔버스 글자
   for (const k of ['fillText', 'strokeText', 'measureText']) { const f = CanvasRenderingContext2D.prototype[k]; CanvasRenderingContext2D.prototype[k] = function (s, ...a) { return f.call(this, T_(s), ...a); }; }
   for (const k of ['alert', 'confirm', 'prompt']) { const f = window[k].bind(window); window[k] = (s, ...a) => f(T_(s), ...a); }
