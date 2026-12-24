@@ -23,6 +23,7 @@ const pct = v => (v * 100 >= 10 ? (v * 100).toFixed(1) : (v * 100).toFixed(2)) +
 
 // ===================== 저장 =====================
 const SAVE_KEY = 'pixel-rpg-save-v2';
+const IS_PC = !!window.prpgPC;   // v0.50: PC용 실행 파일로 켰는지
 function newState() {
   return {
     name: '', cls: 'sword', lv: 1, xp: 0, lastPlayed: 0, shakeOn: true, auto: { on: false, advance: false },
@@ -55,6 +56,7 @@ function parseState(obj) {
     if (!obj.tut) s.tut = { step: 0, done: true, tips: { smith: 1, boss: 1, auto: 1, ult: 1, spike: 1 } };   // 예전 세이브는 튜토리얼 생략
     if (!('smithFreed' in obj)) { s.smithFreed = s.trainerFreed = s.museumFreed = true; }   // v0.39 이전 세이브는 모든 NPC 해금 유지 (구출 대상 아님)
     s.tut.tips = s.tut.tips || {};
+    if (IS_PC) s.devUnlocked = false;
     s.auto = Object.assign(newState().auto, s.auto);
     s.eq = Object.assign(newState().eq, s.eq);
     s.dev = Object.assign(newState().dev, s.dev);
@@ -939,7 +941,7 @@ function renderTitle() {
         <button data-t="bkrestore" data-slot="${s.slot}" class="small">복원</button></div>`).join('') : '<div class="hint">그 이름으로 저장된 백업이 없어요.</div>') : '<div class="hint">서버에 접속해서 플레이하면 자동으로 백업돼요. 이름을 넣고 찾아보세요.</div>'}
     </details>` : '';
   const tipSeen = (() => { try { return localStorage.getItem('prpg-backup-tip') === '1'; } catch (e) { return false; } })();
-  const tip = tipSeen ? '' : `<div class="backup-tip">💾 <b>세이브는 이 브라우저에만 저장돼요.</b> 업데이트·기기 변경 시 사라질 수 있으니, 각 캐릭터의 <b>백업</b> 버튼으로 코드를 복사해 메모장 등 안전한 곳에 보관해 두세요. <button data-t="tipclose" class="ghost small">알겠어요</button></div>`;
+  const tip = tipSeen || IS_PC ? '' : `<div class="backup-tip">💾 <b>세이브는 이 브라우저에만 저장돼요.</b> 업데이트·기기 변경 시 사라질 수 있으니, 각 캐릭터의 <b>백업</b> 버튼으로 코드를 복사해 메모장 등 안전한 곳에 보관해 두세요. <button data-t="tipclose" class="ghost small">알겠어요</button></div>`;
   el.innerHTML = `${tip}${cards.join('')}
     <details class="t-import" ${v.importOpen ? 'open' : ''}><summary>세이브 코드로 가져오기</summary>
       <textarea id="code-in" placeholder="PRPG1:..."></textarea>
@@ -4321,11 +4323,11 @@ function renderSettings() {
         <li><b>J</b> 공격 (꾹 누르면 연속)</li><li><b>1~4</b> 스킬 · <b>5</b> 무기 전용 스킬</li><li><b>Shift</b> 달리기 · <b>C</b> 회피 (구르는 동안 무적, 공격 불가)</li><li><b>Q</b> 회복 물약 · <b>E</b> NPC 대화 · <b>I</b> 가방 · <b>F</b> 전체화면 · <b>Esc</b> 설정</li>
       </ul>
     </section>
-    <section><h4>개발자 모드</h4>
+    ${IS_PC ? '' : `<section><h4>개발자 모드</h4>
       ${S.devUnlocked
         ? '<p>켜져 있어요. 오른쪽 <b>개발</b> 탭에서 장비 만들기, 골드, 스테이지 이동, 무적 등을 쓸 수 있어요.</p>'
         : '<div class="set-row"><input type="password" id="dev-pw" placeholder="암호" autocomplete="off"><button id="btn-dev-unlock" class="small">확인</button></div>'}
-    </section>
+    </section>`}
     <section><h4>보스</h4>
       <p>5의 배수 스테이지: 몬스터를 모두 잡으면 붉은 포탈 → 벽으로 막힌 보스방</p>
       <table><thead><tr><th>스테이지</th><th>보스</th><th>패턴</th></tr></thead><tbody>
@@ -4823,6 +4825,7 @@ function bestEquip() {
 
 // ---------- 개발자 모드 ----------
 function unlockDev(pw) {
+  if (IS_PC) return false;
   if (pw !== DEV_PASSWORD) { toast('암호가 틀렸어요.', '#ff5a5a'); sfx.error(); return false; }
   S.devUnlocked = true;
   saveState();
