@@ -279,6 +279,7 @@ const Sound = (() => {
     if (name && !TRACKS[name] && name[0] === 'r') TRACKS[name] = genTrack(REGION_MUSIC[+name.slice(1)] || REGION_MUSIC[0]);
     if (name && !TRACKS[name] && name[0] === 'b') TRACKS[name] = genBossTrack(name === 'bp2' ? BOSS_MUSIC_P2 : (BOSS_MUSIC[+name.slice(1)] || BOSS_MUSIC[0]));
     if (track === name) return;
+    if (!name && typeof OST !== 'undefined') OST.stop();
     track = name; step = 0; rage = false;
     if (ac) nextT = ac.currentTime + 0.1;
   }
@@ -335,6 +336,7 @@ const Sound = (() => {
   }
   function schedule() {
     if (!ac || !track || !S.bgm) return;
+    if (typeof OST !== 'undefined' && ostNew()) { OST.tick(ac, bgmGain, noiseBuf, track, rage); return; }
     const tr = TRACKS[track];
     const sd = 60 / (tr.bpm * (rage ? 1.15 : 1)) / 2;
     if (nextT < ac.currentTime - 0.2) nextT = ac.currentTime + 0.05;
