@@ -579,7 +579,7 @@ function autoControl(dt) {
   else { hero.autoTgt = m; hero.autoTgtHp = m && m.hp; hero.autoTgtT = 0; }
   // v0.41: 그래도 25초 동안 아무것도 못 때리면 그 몬스터 곁으로 옮겨 줘요 (자동 사냥이 멈추지 않게)
   const left = alive.reduce((a, x) => a + x.hp, 0);
-  if (m && scene === 'field' && left === hero.autoLeft) { hero.autoIdle = (hero.autoIdle || 0) + dt; if (hero.autoIdle > 25) { hero.autoIdle = 0; hero.x = clamp(m.x + m.w / 2 - 7, 0, level.w - 20); hero.y = Math.min(GROUND, m.y + m.h) - hero.h - 2; hero.vy = 0; hero.plat = null; hero.autoHop = null; m.skipT = 0; } }
+  if (m && scene === 'field' && left === hero.autoLeft) { hero.autoIdle = (hero.autoIdle || 0) + dt; if (hero.autoIdle > 25) { hero.autoIdle = 0; { let gx = clamp(m.x + m.w / 2, 20, level.w - 20); for (let k = 0; k < 12 && !m.plat && !solidGroundAt(gx); k++) gx = clamp(m.x + m.w / 2 + (k % 2 ? -1 : 1) * (k + 1) * 8, 20, level.w - 20); hero.x = gx - 7; } hero.y = Math.min(GROUND, m.y + m.h) - hero.h - 2; hero.vy = 0; hero.plat = null; hero.autoHop = null; m.skipT = 0; } }
   else { hero.autoLeft = left; hero.autoIdle = 0; }
   let tx = null, ty = hero.y, goal = null;
   if (m) { tx = m.x + m.w / 2; ty = m.y; if (!m.ty.fly && m.plat) goal = m.plat; }
@@ -802,6 +802,7 @@ function updateLevelExtras(dt) {
 function drawLevelExtras() {
   for (const sp of level.springs || []) {
     if (sp.x > cam + W || sp.x < cam - 20) continue;
+    if (!isRetro()) { drawSpringHD(sp, regionIndex(S.stage)); continue; }
     const h = sp.t > 0 ? 3 : 6;
     ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sp.x - 1, GROUND - h - 2, 16, h + 2);
     ctx.fillStyle = '#9aa8c0'; for (let i = 0; i < h; i += 2) ctx.fillRect(sp.x + 2, GROUND - i - 2, 10, 1);
@@ -1247,7 +1248,7 @@ function spawnMonster(def, pt, boss, mini) {
   const w = ty.bw * scale, h = ty.bh * scale;
   const baseY = pt.plat ? pt.plat.y : GROUND;
   const m = {
-    name: def.name, type: def.type, boss, scale, ty, w, h,
+    name: def.name, dn: def.name, type: def.type, boss, scale, ty, w, h,
     sprite: getSprite(def.type, def.ov),
     x: pt.x - w / 2, y: ty.fly ? Math.max(20, baseY - 60 - rand(0, 20)) : baseY - h,
     homeX: pt.x, homeY: Math.max(26, baseY - 60),   // v0.40: 높은 발판 위 비행 몬스터가 화면 밖에 떠 있던 문제
@@ -1331,6 +1332,10 @@ function updateMonsters(dt) {
       else { vx = 0; if (!aggro) m.patrolDir *= -1; }
     }
 
+    if (!m.boss && !(m.stun > 0)) {   // v0.43: 몬스터마다 다른 기술
+      const v0 = vx; vx = monAbility(m, dt, vx, dx, aggro);
+      if (m.ab && !m.ty.fly && vx !== v0 && ((vx < 0 && m.x + vx * dt < b0) || (vx > 0 && m.x + m.w + vx * dt > b1))) vx = 0;
+    }
     if (m.slowT > 0) vx *= 1 - m.slowF;
     m.x += (vx + m.kx) * dt;
     m.kx *= Math.pow(0.02, dt);
@@ -1350,7 +1355,7 @@ function updateMonsters(dt) {
     }
 
     // 몸통 박치기
-    if (!hero.dead && hero.inv <= 0 && m.contactCd <= 0 && overlap(heroBox(), m)) { m.contactCd = 0.8; hurtHero(m); }
+    if (!hero.dead && hero.inv <= 0 && m.contactCd <= 0 && !(m.burrow > 0) && !(m.fade < 0.6) && overlap(heroBox(), m)) { m.contactCd = 0.8; hurtHero(m); }
   }
   aiT = null;
   world.mons = world.mons.filter(m => !(m.dead && m.deadT > 0.5));
@@ -1372,6 +1377,11 @@ function fellInPit(m) {
 
 function damageMon(m, mult, knockDir, knock = 1, proc = true) {
   if (m.dead) return;
+  if (m.burrow > 0) return;
+  if (mobGuarded(m, knockDir)) {   // v0.43: 방패 든 몬스터는 앞에서 때리면 거의 안 아파요
+    mult *= 0.2; knock = 0;
+    if (!(m.gdT > T)) { m.gdT = T + 0.25; sfx.hit(); floaters.push({ x: m.x + m.w / 2, y: m.y - 14, text: '막음!', color: '#c0d0dc', size: 9, life: 0.5, max: 0.5 }); sparks.push({ x: m.x + m.w / 2 - knockDir * m.w * 0.5, y: m.y + m.h / 2, life: 0.12, max: 0.12, size: 10, color: '#e8f4ff' }); }
+  }
   const mult0 = mult;   // v0.26: 결투(실력전)는 스킬 기본 배율만 써요
   const crit = !allyHitting && (ultCrit || Math.random() * 100 < stats.crit);
   if (crit) S.stat.crits++;
@@ -1394,7 +1404,7 @@ function damageMon(m, mult, knockDir, knock = 1, proc = true) {
   if (!allyHitting) dpsAdd(Math.min(dmg, Math.max(0, m.hp + dmg)));
   m.flash = 0.1;
   if (m.boss) { m.kx = knockDir * 30 * knock; if (!m.awake) { m.awake = true; } }
-  else { m.kx = knockDir * 130 * knock; m.stun = 0.18 + 0.08 * knock; if (!m.ty.fly && m.onGround) { m.vy = -60 * knock; m.onGround = false; } }
+  else if (knock > 0) { m.kx = knockDir * 130 * knock; m.stun = 0.18 + 0.08 * knock; if (!m.ty.fly && m.onGround) { m.vy = -60 * knock; m.onGround = false; } }
   const cx = m.x + m.w / 2;
   const cy = m.y + m.h / 2;
   const big = dmg >= 1e7 ? 3 : dmg >= 1e6 ? 2 : dmg >= 1e5 ? 1 : 0;
@@ -1477,6 +1487,7 @@ function killMonster(m) {
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; parts.push({ x: cx, y: cy, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, g: 0, life: 0.25, max: 0.25, color: '#ffffff', size: 2 }); }
   if (m.boss) { slowT = 0.9; flashT = Math.max(flashT, 0.4); shake = 0.6; }
   if (m.minion) { world.coins.push({ x: cx, y: cy, vx: rand(-40, 40), vy: -120, v: m.gold * 0.3, t: 0 }); gainXp(monsterXp(S.stage, false) * 0.2); return; }
+  mobOnDeath(m);
   S.kills++;
   codexMon(m);
   passiveOnKill(m, cx, cy);
@@ -1843,7 +1854,7 @@ function updateBoss(m, dt, dir) {
     a.wait -= dt;
     if (a.wait <= 0) {
       // 앞 공격의 바닥 경고·낙하물이 남아 있으면 겹치지 않게 잠깐 기다려요
-      if (world.hazards.some(z => z.kind !== 'poison' && z.kind !== 'fire')) { a.wait = 0.2; return 0; }
+      if (world.hazards.some(z => !['poison', 'fire', 'goo', 'spore'].includes(z.kind))) { a.wait = 0.2; return 0; }
       const list = BOSS_PATTERNS[m.pattern].attacks;
       let k = pick(list);
       if (k === a.last && list.length > 1) k = pick(list.filter(x => x !== k));
@@ -1870,26 +1881,29 @@ function updateEnemyFx(dt) {
   if (ultFx && ultFx.freeze) return;
   for (const p of world.eprojs) {
     p.life -= dt;
+    if (p.hold > 0) { p.hold -= dt; if (p.hold <= 0 && p.aim) { const an = Math.atan2(hero.y + 14 - p.y, heroCx() - p.x); p.vx = Math.cos(an) * p.aim; p.vy = Math.sin(an) * p.aim; } continue; }
+    eprojStep(p, dt); if (p.gone) continue;
     if (p.homing) {
       const dx = heroCx() - p.x, dy = hero.y + 12 - p.y, d = Math.hypot(dx, dy) || 1;
       p.vx += (dx / d) * 90 * dt; p.vy += (dy / d) * 90 * dt;
       const sp = Math.hypot(p.vx, p.vy); if (sp > 75) { p.vx *= 75 / sp; p.vy *= 75 / sp; }
     }
     p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-    if (p.g > 0 && p.y > GROUND - 4) { p.gone = true; burst(p.x, GROUND - 2, 4, '#e8e6f0'); }
+    if (p.g > 0 && p.y > GROUND - 4 && p.fuse == null && !p.hop) { p.gone = true; burst(p.x, GROUND - 2, 4, '#e8e6f0'); eprojLand(p); }
     if (!hero.dead && hero.inv <= 0 && overlap(heroHurtBox(), { x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h })) {
-      p.gone = true;
-      damageHero(p.dmg, p.x);
+      if (!p.pierce) p.gone = true;
+      if (p.boom) eprojLand(p); else { damageHero(p.dmg, p.x); if (scene === 'field') hero.kx *= 0.35; }
     }
   }
   world.eprojs = world.eprojs.filter(p => !p.gone && p.life > 0 && p.x > -40 && p.x < level.w + 40 && p.y < H + 20);
   for (const z of world.hazards) {
-    z.t += dt;
+    z.t += dt; hazardStep(z, dt);
     const act = z.t >= z.warn && z.t < z.warn + z.active;
-    if (act && !z.fired) { z.fired = true; if (['ice', 'meteor', 'sand', 'dark'].includes(z.kind)) { shake = Math.max(shake, 0.15); sfx.hit(); } if (z.kind === 'fire') sfx.special(); }
-    if (act && !hero.dead && hero.inv <= 0 && overlap(heroHurtBox(), z)) {
-      if (damageHero(z.dmg, z.x + z.w / 2)) log('보스의 공격에 쓰러졌습니다...', 'bad');
-      if (z.kind === 'poison' || z.kind === 'fire') { hero.inv = 0.5; hero.kx *= 0.3; }
+    if (act && !z.fired) { z.fired = true; if (['ice', 'meteor', 'sand', 'dark', 'boom', 'crush', 'judge', 'lightcol', 'star', 'mine', 'spearfall', 'vine', 'spike', 'beam', 'starline'].includes(z.kind)) { shake = Math.max(shake, 0.15); sfx.hit(); } if (z.kind === 'fire') sfx.special(); }
+    if (act && z.mult !== 0 && !hero.dead && hero.inv <= 0 && hazardHits(z, heroHurtBox())) {
+      if (damageHero(z.dmg, z.x + z.w / 2)) log('몬스터의 공격에 쓰러졌습니다...', 'bad');
+      if (z.pull) hero.kx = z.pull * 230; else if (scene === 'field') hero.kx *= 0.35;
+      if (['poison', 'fire', 'goo', 'flood', 'whirl', 'spore'].includes(z.kind)) { hero.inv = 0.5; hero.kx *= 0.3; }
     }
     if (act && z.kind === 'poison' && Math.random() < dt * 10) parts.push({ x: z.x + rand(0, z.w), y: z.y + rand(0, z.h), vx: 0, vy: -12, g: 0, life: 0.6, max: 0.6, color: '#a7f070', size: 2 });
   }
@@ -1932,6 +1946,8 @@ function drawBossArt(m, img, flashing, alpha, sq) {
 }
 function drawEnemyFx() {
   for (const z of world.hazards) {
+    if (z.kind !== 'safe' && z.x > cam + W + 200) continue;
+    if (drawHazHD(z)) continue;
     const warn = z.t < z.warn;
     if (warn) {
       // 경고: 바닥에 빨간 표시가 깜빡여요
@@ -1987,6 +2003,7 @@ function drawEnemyFx() {
     }
   }
   for (const p of world.eprojs) {
+    if (drawEprojHD(p)) continue;
     const x = Math.round(p.x), y = Math.round(p.y);
     if (p.kind === 'bone') { ctx.fillStyle = '#1a1c2c'; ctx.fillRect(x - 4, y - 2, 9, 4); ctx.fillStyle = '#f4f4f4'; Math.floor(T * 12) % 2 ? ctx.fillRect(x - 3, y - 1, 7, 2) : ctx.fillRect(x - 1, y - 3, 2, 7); }
     else if (p.kind === 'dagger') { ctx.fillStyle = '#c0d0dc'; ctx.fillRect(x - 4, y - 1, 7, 2); ctx.fillStyle = '#8b5a2b'; ctx.fillRect(p.vx > 0 ? x - 6 : x + 3, y - 1, 3, 2); }
@@ -3082,6 +3099,7 @@ function drawArc(cx, cy, r, face, prog, color, thick) {
   }
 }
 function drawPortal(x, red = false) {
+  if (!isRetro()) { drawPortalHD(x, red); return; }
   const cy = GROUND - 22;
   ctx.fillStyle = red ? 'rgba(228,59,68,0.3)' : 'rgba(178,93,240,0.25)';
   for (let y = -20; y <= 20; y++) { const w = Math.round(9 * Math.sqrt(1 - (y / 21) ** 2)); ctx.fillRect(x - w, cy + y, w * 2, 1); }
@@ -3130,6 +3148,7 @@ const REGION_DECO = [
   ['crystal', 'tomb', 'crystal'],
 ];
 function drawDeco(d, reg, ri) {
+  if (!isRetro()) { drawDecoHD(d, reg, ri); return; }
   const kind = REGION_DECO[ri][d.k];
   const x = d.x, g = GROUND;
   const R = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + a, g - b, w, h); };
@@ -3171,6 +3190,7 @@ function drawTerrain(reg, ri) {
   }
   for (const s of level.spikes) {
     if (s.x > cam + W || s.x + s.w < cam) continue;
+    if (!isRetro()) { drawSpikeHD(s, ri); continue; }
     // 가까이 가면 빨갛게 깜빡이는 경고
     const near = Math.abs(heroCx() - (s.x + s.w / 2)) < s.w / 2 + 40;
     if (near && Math.floor(T * 6) % 2 === 0) { ctx.globalAlpha = 0.35; ctx.fillStyle = '#ff3a3a'; ctx.fillRect(s.x - 2, GROUND - 16, s.w + 4, 16); ctx.globalAlpha = 1; }
@@ -3188,6 +3208,7 @@ function drawTerrain(reg, ri) {
   for (const d of level.deco) if (d.x > cam - 20 && d.x < cam + W + 20) drawDeco(d, reg, ri);
   for (const p of level.plats) {
     if (p.gone || p.x > cam + W || p.x + p.w < cam) continue;
+    if (!isRetro()) { drawPlatHD(p, reg, ri); continue; }
     if (p.mv) {
       // 움직이는 발판: 금속판 + 화살표
       ctx.fillStyle = '#1a1c2c'; ctx.fillRect(p.x - 1, p.y - 1, p.w + 2, 7);
@@ -3210,6 +3231,7 @@ function drawTerrain(reg, ri) {
   }
   for (const c of level.chests) {
     if (c.gone || c.x > cam + W || c.x < cam - 20) continue;
+    if (!isRetro()) { drawChestHD(c); continue; }
     const K = CHEST_KINDS[c.kind || 'wood'];
     if (c.shk > 0) c.shk -= 1 / 60;
     // 미믹은 가끔 살짝 들썩여요
@@ -3242,6 +3264,7 @@ function drawTerrain(reg, ri) {
 
 // ---------- 보스방 ----------
 function drawArena(reg) {
+  if (!isRetro()) { drawArenaHD(reg); return; }
   // 바닥: 돌 타일
   for (let x = 0; x < W; x += 16) {
     ctx.fillStyle = (x / 16) % 2 ? '#3a3448' : '#454056'; ctx.fillRect(x, GROUND, 16, 6);
@@ -3627,10 +3650,11 @@ function draw() {
     const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
     const msx = cx - size / 2, msy = cy - m.ty.cr * m.scale;
     const alpha = m.dead ? Math.max(0, 1 - m.deadT / 0.5) : 1;
-    if (!m.ty.fly && m.onGround) shadow(cx, m.w * 0.9, m.y + m.h);
-    if (m.hard && !m.dead) { ctx.fillStyle = `rgba(255, 40, 60, ${0.16 + 0.08 * Math.sin(T * 5 + m.x)})`; ctx.fillRect(Math.round(cx - m.w * 0.6), Math.round(m.y - 2), Math.round(m.w * 1.2), m.h + 4); }
+    if (!m.ty.fly && m.onGround && !(m.burrow > 0)) shadow(cx, m.w * 0.9, m.y + m.h);
+    const mhd = !isRetro() && !m.boss && !m.dummy && !!MOB_ART[m.dn];
+    if (m.hard && !m.dead && !mhd) { ctx.fillStyle = `rgba(255, 40, 60, ${0.16 + 0.08 * Math.sin(T * 5 + m.x)})`; ctx.fillRect(Math.round(cx - m.w * 0.6), Math.round(m.y - 2), Math.round(m.w * 1.2), m.h + 4); }
     if (m.mini && !m.dead) {   // v0.36: 미니보스 오렌지 아우라 + 표식
-      ctx.fillStyle = `rgba(255, 150, 40, ${0.18 + 0.1 * Math.sin(T * 6 + m.x)})`; ctx.fillRect(Math.round(cx - m.w * 0.6), Math.round(m.y - 3), Math.round(m.w * 1.2), m.h + 6);
+      if (!mhd) ctx.fillStyle = `rgba(255, 150, 40, ${0.18 + 0.1 * Math.sin(T * 6 + m.x)})`; if (!mhd) ctx.fillRect(Math.round(cx - m.w * 0.6), Math.round(m.y - 3), Math.round(m.w * 1.2), m.h + 6);
       text('미니보스', Math.round(cx), Math.round(m.y - 14), '#ff9f5a', 8, 'center');
     }
     const flashing = m.flash > 0 || (m.dead && m.deadT < 0.12) || (m.tele > 0 && Math.floor(m.tele * 12) % 2 === 0);
@@ -3638,9 +3662,12 @@ function draw() {
     const sq = m.squash || 0, sxm = 1 + 0.25 * sq, sym = 1 - 0.2 * sq;
     const dw = size * sxm, dh = size * sym, dx0 = cx - dw / 2, dy0 = msy + size - dh + (m.dead ? m.deadT * 16 : 0);
     if (m.dummy && !isRetro()) { drawDummyHD(m, flashing, m.dead ? Math.max(0, 1 - m.deadT / 0.5) : 1); continue; }
+    if (mhd && drawMobHD(m, flashing, alpha, sq)) { drawMobMarks(m); if (!m.dead && m.hp < m.maxHp && !(m.burrow > 0)) bar(Math.round(cx - 12), Math.round(m.y - 9), 24, 2, m.hp / m.maxHp, '#e43b44'); continue; }
+    if (m.burrow > 0) continue;
+    drawMobMarks(m);
     const bArt = m.boss && !TR && bossSprite(m.name, m.phase2 ? 'p2' : m.enraged ? 'rage' : 'n');
     if (bArt) { drawBossArt(m, bArt, flashing, alpha, sq); if (!m.boss && !m.dead && m.hp < m.maxHp) bar(Math.round(cx - 12), Math.round(m.y - 7), 24, 2, m.hp / m.maxHp, '#e43b44'); continue; }
-    ctx.save(); ctx.globalAlpha = alpha * (m.ty.ghost ? 0.8 : 1);
+    ctx.save(); ctx.globalAlpha = alpha * (m.ty.ghost ? 0.8 : 1) * (m.fade != null ? m.fade : 1);
     if (m.face < 0) { ctx.translate(Math.round(dx0 + dw), Math.round(dy0)); ctx.scale(-1, 1); ctx.drawImage(flashing ? flashSprite(m.sprite) : m.sprite, 0, 0, dw, dh); }
     else ctx.drawImage(flashing ? flashSprite(m.sprite) : m.sprite, Math.round(dx0), Math.round(dy0), dw, dh);
     ctx.restore();

@@ -5,7 +5,7 @@
 const monKey = (ri, name) => ri + ':' + name;
 function codexMonList(ri) {
   const r = REGIONS[ri];
-  return r.mons.map(d => ({ key: monKey(ri, d.name), name: d.name, img: () => getSprite(d.type, d.ov), boss: false }))
+  return r.mons.map(d => ({ key: monKey(ri, d.name), name: d.name, img: () => (!isRetro() && mobIconURL(d.name)) || getSprite(d.type, d.ov), trait: mobTrait(d.name), boss: false }))
     .concat([{ key: monKey(ri, r.boss.name), name: r.boss.name, img: () => bossSprite(r.boss.name) || getSprite(r.boss.type, r.boss.ov), boss: true }]);
 }
 const gearKey = (tier, slot) => tier + ':' + slot;
@@ -107,7 +107,7 @@ function renderMuseum() {
       const done = monSetDone(ri);
       body += `<div class="cx-row ${done ? 'done' : ''}"><div class="cx-name">${seen ? REGIONS[ri].name : '???'}<small>${ri * 5 + 1}~${ri * 5 + 5}</small></div>
         <div class="cx-cells">${list.map(m => { const on = S.codex.mon[m.key], cv = m.img();
-          return `<div class="cx-cell ${on ? '' : 'off'} ${m.boss ? 'boss' : ''}" title="${on ? m.name : '???'}"><img src="${sprUrl(on ? cv : colorSprite(cv, '#1a1c2c'))}" alt=""></div>`; }).join('')}</div>
+          return `<div class="cx-cell ${on ? '' : 'off'} ${m.boss ? 'boss' : ''}" title="${on ? m.name + (m.trait ? ' · ' + m.trait : '') : '???'}"><img src="${sprUrl(on ? cv : colorSprite(cv, '#1a1c2c'))}" alt=""></div>`; }).join('')}</div>
         <div class="cx-claim-box">${claimBtn('m' + ri, done, g['m' + ri], monSetReward(ri))}<small>+체력 1%</small></div></div>`;
     }
     const mm = S.codex.mon.mimic;
