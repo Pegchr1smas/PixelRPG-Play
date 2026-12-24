@@ -63,22 +63,24 @@ function drawHUDHD() {
   else if (scene === 'town') { title32('마을', UC.brassL); obY = 21; }
   else if (combat) {
     const reg = REGIONS[regionIndex(S.stage)], boss = world.mons.find(m => m.boss && !m.dead && m.awake);
-    let nm = `${reg.name} ${S.stage}`, col = UC.paper;
+    let nm = `${reg.name} ${S.stage}`, col = UC.paper; if (level.rough) { nm = `험한 길 ${S.stage}`; col = '#ff9a7a'; }
     if (EN.on) { nm = `무한 ${S.stage}층`; col = '#d0a0ff'; } else if (TR) { nm = `차원의 탑 ${TR.floor}층`; col = '#7ff0e0'; } else if (world.trial) { nm = `시련 ${Math.max(0, Math.ceil(world.trial.t))}초`; col = world.trial.t < 15 && Math.floor(T * 4) % 2 ? '#ff6a5a' : UC.brassL; } else if (world.rush) nm = null; else if (isHard()) { nm = '하드 ' + nm; col = '#ff8a7a'; } else if (farmMult() > 1) nm += ` 적 ×${farmMult()}`;
+    if (level.vault) { nm = `보물방 ${Math.max(0, Math.ceil(level.vault.t))}초 · 금화 ${level.vault.got}/${level.vault.n}`; col = level.vault.t < 6 && Math.floor(T * 4) % 2 ? '#ff6a5a' : UC.brassL; }
     if (nm && !boss) title32(nm, col); else if (!nm) { if (!boss) drawRushHud(); } obY = 21;
     if (world.cleared) { text(scene === 'field' && isBossStage(S.stage) ? '보스방 포탈로 ▶' : '포탈로 ▶', W / 2 + 4 + Math.sin(T * 6) * 2, 20, UC.brassL, 8, 'center'); obY = 32; }
     else if (!boss && scene === 'field' && world.total) { const k = Math.min(world.kills, world.total); bar32('kill', W / 2 - 30, 21, 60, 3, k / world.total, ['#ffe9a0', '#f0b840', '#c88a20']); text(`${k} / ${world.total}`, W / 2, 26, UC.paper, 6, 'center'); obY = 35; }
     if (S.auto.on) { text(scene === 'boss' ? '자동 멈춤 · 보스는 직접!' : manualT > 0 ? '자동 (직접 조작 중)' : '자동 사냥 중', W / 2, obY, UC.sky, 7, 'center'); obY += 10; }
     if (boss) { const x = RW - 136, rage = boss.enraged; plate(x, 4, 132, 24); _pxR(UC.ember, x + 4, 8, 5, 5); _pxR('#ffb0a0', x + 4, 8, 2, 2); text(boss.name + (boss.partyN > 1 ? ` · 파티 ${boss.partyN}명` : ''), x + 12, 6, rage ? '#ff8a7a' : UC.paper, 7); if (rage) text('분노', RW - 8, 6, '#ff6a5a', 7, 'right'); bar32('boss' + (boss.name || ''), x + 5, 17, 122, 7, boss.hp / boss.maxHp, ['#ff9a7a', '#e8573f', '#9a2a28']); _pxR(UC.ink, x + 66, 17, 1, 7); text(`${fmt(boss.hp)} / ${fmt(boss.maxHp)}`, x + 66, 17, '#ffffff', 6, 'center'); }
-    if (scene === 'field') {   // 지도
+    if (scene === 'field' && !level.vault) {   // 지도
       const mw = hudCut() > 14 ? 46 : 84, mx = RW - mw - 9, my = boss ? 35 : 9; plate(mx - 4, my - 4, mw + 8, 13); _pxR(UC.plate2, mx, my + 1, mw, 2); const at = v => mx + Math.round(v / level.w * mw);
       for (const [a, b] of level.pits) _pxR(UC.ink, at(a), my + 1, Math.max(1, (b - a) / level.w * mw), 2); for (const c of level.chests) if (!c.opened) _pxR('#ffd24a', at(c.x), my - 1, 2, 2);
+      for (const e of level.evs || []) if (!e.used) { _pxR(e.k === 'shop' ? '#c88aff' : '#7ff7ff', at(e.x) - 1, my - 1, 3, 3); }
       for (const m of world.mons) if (!m.dead) _pxR(m.boss ? '#ffb02e' : '#ff7a6a', at(m.x + m.w / 2), my + 1, 1, 2); if (level.cage && !level.cage.broken) _pxR(UC.brassL, at(level.cage.x), my - 1, 2, 5); _pxR(world.cleared ? '#d08aff' : '#6a5a8a', mx + mw - 2, my - 1, 2, 5); const hx = at(heroCx()); _pxR('#ffffff', hx - 1, my - 1, 3, 1); _pxR('#ffffff', hx, my, 1, 4);
       const left = world.mons.filter(m => !m.dead); if (!world.cleared && left.length && left.length <= 3 && !left.some(m => m.x + m.w > cam && m.x < cam + W)) { const m = left.sort((a, b) => Math.abs(a.x - hero.x) - Math.abs(b.x - hero.x))[0], rt = m.x > hero.x, n = Math.round(Math.sin(T * 6) * 2); text(rt ? `${left.length}마리 남음 ▶` : `◀ ${left.length}마리 남음`, rt ? W - 6 + n : 6 + n, 92, '#ffb0a0', 8, rt ? 'right' : 'left'); }
     }
     if (S.dpsOn && !TR) { const v = dpsNow(), y = scene === 'boss' ? 32 : boss ? 49 : 21; text(`초당 ${fmtDmg(v)}`, RW - 6, y, UC.brassL, 7, 'right'); if (dpsPeak > 0) text(`최고 ${fmtDmg(dpsPeak)}`, RW - 6, y + 9, UC.mute, 6, 'right'); }
   }
-  let ob = null; try { ob = nextObjective(); } catch (e) { ob = null; } if (ob) { const w = Math.min(250, 20 + ob.length * 7.2); plate(W / 2 - w / 2, obY + 2, w, 12, 0.8); text(ob, W / 2, obY + 4, UC.brassL, 7, 'center', false); }
+  let ob = null; try { ob = level.vault ? null : nextObjective(); } catch (e) { ob = null; } if (ob) { const w = Math.min(250, 20 + ob.length * 7.2); plate(W / 2 - w / 2, obY + 2, w, 12, 0.8); text(ob, W / 2, obY + 4, UC.brassL, 7, 'center', false); }
   popups.forEach((p, i) => { const y = Math.max(46, by + 4) + i * 16, pc = p.mat ? (ITEM_DEFS[p.mat].rainbow ? rainbow(0) : ITEM_DEFS[p.mat].color) : RARITIES[p.it.rarity].color; ctx.globalAlpha = Math.min(1, p.life * 2); plate(4, y - 1, 118, 15, 0.8); _pxR(pc, 5, y, 2, 13); const ic = p.mat ? itemDefIcon(p.mat) : itemIcon(p.it); ctx.imageSmoothingEnabled = !!ic.hd; ctx.drawImage(ic, 9, y, 13, 13); ctx.imageSmoothingEnabled = false; text(p.text, 26, y + 2, pc, 7); ctx.globalAlpha = 1; });
   if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.6, flashT * 0.5)})`; ctx.fillRect(0, 0, W, H); }
   if (critFlash > 0) { ctx.fillStyle = `rgba(255,255,255,${critFlash * 3})`; ctx.fillRect(0, 0, W, H); }

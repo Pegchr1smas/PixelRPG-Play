@@ -773,6 +773,7 @@ window.addEventListener('keydown', e => {
   if (scene === 'title') { if (e.code === 'Enter' && titleView.mode === 'new') createChar(); return; }
   if (e.code === 'Enter' && hero.waitRetry) { retryStage(); return; }
   if (e.code === 'Enter' && Multi.active() && typeof openChatBox === 'function') { e.preventDefault(); openChatBox(); return; }   // v0.27.2: 채팅
+  if (e.code === 'Escape' && evOpen()) { closeEv(); return; }
   if (e.code === 'Escape') { if ($('drawer').classList.contains('open')) closeDrawer(); else openSettings(); return; }
   const a = KEYMAP[e.code];
   if (!a) return;
@@ -1048,12 +1049,16 @@ function enterField(stage) {
       .find(([k, f, st]) => S.stage >= st && !S[f]);
     if (ob) placeCage(ob[0]);
   }
+  level.rough = roughNext && !EN.on; roughNext = false;   // v0.48: 험한 길
   spawnAlly();
   populate();
+  placeEvents();
   Sound.setTrack(fieldTrack());
   sfx.portal();
   const reg = REGIONS[regionIndex(S.stage)];
   let sub = isBossStage(S.stage) ? `몬스터 ${world.total}마리를 쓰러뜨리면 보스방이 열려요` : `몬스터 ${world.total}마리를 쓰러뜨리고 맵 끝 포탈로`;
+  if (level.evs && level.evs.length) sub = level.evs.map(e => (e.k === 'shop' ? '떠돌이 상인이 지나가고 있어요' : '어딘가에 보물방이 숨어 있어요')).join(' · ');
+  if (level.rough) sub = '험한 길! 적이 강하고 보상이 두 배예요';
   if (level.cage) sub = '어딘가에서 누군가 도움을 청하고 있어요...';
   banner = { text: EN.on ? `무한의 지역 ${S.stage}층` : `${isHard() ? '[하드] ' : ''}${reg.name} ${S.stage}`, sub: isHard() ? `몬스터가 ${HARD_SHIFT}스테이지 위만큼 강해요 · 보상 UP` : sub, life: 2.2, max: 2.2, color: EN.on ? '#d0a0ff' : isHard() ? '#ff5a6a' : '#ffffff' };
   uiDirty = true;
@@ -1179,6 +1184,7 @@ function spawnMonster(def, pt, boss, mini) {
   m.defIdx = boss ? -1 : REGIONS[regionIndex(S.stage)].mons.indexOf(def);
   if (boss && def.final) { m.maxHp *= FINAL_BOSS_HP; m.hp = m.maxHp; m.atk *= FINAL_BOSS_ATK; m.isFinal = true; }
   if (boss) { m.pattern = def.pattern || 'goblinlord'; m.ai = { wait: 1.2, atk: null, last: null, t: 0 }; m.final = !!(def.final || def.gate || def.divine); }
+  if (level.rough && !boss) roughMon(m);
   world.mons.push(m);
   return m;
 }
@@ -1498,11 +1504,11 @@ function killMonster(m) {
 }
 
 function checkClear() {
-  if (world.cleared || !inCombat() || world.trial || world.rush) return;
+  if (world.cleared || !inCombat() || world.trial || world.rush || level.vault) return;
   if (TR) { towerCheckClear(); return; }
   if (world.kills < world.total) return;
   if (world.hasBoss && !world.bossDead) return;
-  world.cleared = true;
+  world.cleared = true; evOnClear();
   const breg = REGIONS[regionIndex(S.stage)];
   if (scene === 'boss' && !TR) storyOnBossClear(S.stage, breg);
   if (scene === 'boss' && breg.boss.gate && !S.ending) {
@@ -2643,7 +2649,7 @@ function drawUlt() {
 }
 
 // v0.22: 운 물약 (드롭 확률, 높은 등급)
-const luckV = () => (!TR && S.buff.luck && S.buff.luck.t > 0 ? S.buff.luck.v : 0);
+const luckV = () => (!TR && S.buff.luck && S.buff.luck.t > 0 ? S.buff.luck.v : 0) + roughLuck();
 const luckUp = () => (!TR && S.buff.luck && S.buff.luck.t > 0 ? (BUFFS[S.buff.luck.key] || {}).up || 0 : 0);
 // v0.22: 버프 물약 드롭 (진행도에 맞는 단계)
 function rollBuffKey() {
@@ -2770,6 +2776,7 @@ function nearSpot(r = 22) {
   return townSpots().find(s => Math.abs(heroCx() - (s.x + 16)) < r) || null;
 }
 function interact() {
+  if (scene === 'field') { useEv(); return; }
   const s = nearSpot();
   if (!s) return;
   sfx.talk();
@@ -2881,6 +2888,7 @@ function update(dt) {
   if (!TR) for (const k of ['atk', 'def', 'luck', 'spd']) { const b = S.buff[k]; if (b && b.t > 0) { b.t -= dt; if (b.t <= 0) { delete S.buff[k]; toast(`${({ atk: '힘', def: '방어', luck: '운', spd: '신속' })[k]} 물약 효과가 끝났어요`, '#8a82a6'); uiDirty = true; } } }
   updateHero(dt);
   if (scene === 'field') updateLevelExtras(dt);
+  updateEvents(dt);
   if (inCombat()) updateAlly(dt);
   if (TR) updateTower(dt);
   if (inCombat()) { updatePassives(dt); updateSets(dt); }
@@ -3540,10 +3548,11 @@ function draw() {
   // ---- 월드 좌표 ----
   ctx.save();
   ctx.translate(-cam, 0);
+  if (scene === 'field' && level.vault) drawVaultBack();
   if (scene === 'field') drawTerrain(reg, ri);
   if (scene === 'boss' || scene === 'arena') drawArena(reg);
   if (scene === 'town' || (inCombat() && world.cleared)) drawPortal(level.portalX, scene === 'field' && isBossStage(S.stage));
-  drawCage();
+  drawCage(); drawEvents();
   if (scene === 'town' || scene === 'title') {
     for (const s of townSpots()) {
       shadow(s.x + 16, 20, GROUND);
@@ -3644,7 +3653,7 @@ function draw() {
   ctx.restore();
 
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-  drawEnvFront();
+  drawEnvFront(); drawRoughTint();
   drawHUD();
 }
 
@@ -6124,6 +6133,7 @@ if (ctrlMode) setCtrlMode(ctrlMode); else openCtrlPick();
 // 터치: 화면의 NPC를 탭하면 걸어가서 말을 걸어요
 let tapGoal = null;
 canvas.addEventListener('pointerdown', e => {
+  if (scene === 'field') { const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W + cam, n = nearEv(); if (n && Math.abs(n.x - x) < 34) useEv(); return; }
   if (scene !== 'town' || e.pointerType === 'mouse' && ctrlMode !== 'touch') return;
   const r = canvas.getBoundingClientRect(), lx = (e.clientX - r.left) / r.width * W + cam, ly = (e.clientY - r.top) / r.height * H;
   const sp = townSpots().find(t => lx > t.x - 4 && lx < t.x + 36 && ly > GROUND - 60 && ly < GROUND + 4);
@@ -6171,7 +6181,7 @@ function updateTouchUi() {
   updateTouchSkills();
   if (performance.now() - touchPlaceT > 1000) { touchPlaceT = performance.now(); placeTouchPads(); }
   const tw = scene === 'town'; if (tw !== inTownCls) { inTownCls = tw; document.body.classList.toggle('in-town', tw); }
-  const show = scene === 'town' && !!nearSpot();
+  const show = scene === 'town' && !!nearSpot() || !!nearEv();
   if (show !== talkBtnShown) { talkBtnShown = show; document.querySelectorAll('[data-touch=talk]').forEach(b => b.classList.toggle('hidden-btn', !show)); }
 }
 

@@ -193,3 +193,8 @@ body.ui-new.touch-mode #detail .detail-card .btns { position: sticky; bottom: 0;
 @media (orientation: landscape) { body.ui-new.touch-mode #bag-equip > #detail { max-height: calc(100dvh - 130px); overflow-y: auto; overscroll-behavior: contain; } }
 body.ui-new.port #detail:has(.detail-card) { position: sticky; bottom: 0; z-index: 4; max-height: 46dvh; overflow-y: auto; box-shadow: 0 -10px 0 var(--night), 0 -12px 0 var(--edge); }
 body.ui-new.touch-mode #guide-card { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
+
+/* ---------- v0.48: 떠돌이 상인 ---------- */
+#ev-body { padding: 12px 16px 18px; } #ev-body .hint { margin: 0 0 6px; } #ev-body .shop-info { flex: 1; } .ev-off { font-style: normal; color: #ff9a7a; font-size: 12px; } .ev-gold { color: #ffdf98; } .ev-sold { opacity: .55; } #ev-modal .modal-box { width: min(560px, 100%); }
+body.ui-new.touch-mode:not(.in-town):not(.port):has(.talk:not(.hidden-btn)) .hud-bar { inset-inline-end: calc(max(6px, env(safe-area-inset-right)) + var(--tb) * 3.55); }
+body.ui-new.touch-mode .touch .talk:not(.hidden-btn) { animation: tkp .9s steps(2) infinite; }
