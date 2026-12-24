@@ -51,7 +51,7 @@ const Q_BY = {}; for (const k in QUESTS) QUESTS[k].forEach((q, i) => { q.npc = k
 const DAILY_Q = [
   ['kill', 40, '몬스터 처치', 1, 'a'], ['clear', 6, '스테이지 클리어', 3, 'a'], ['slime', 12, '슬라임 처치', 3, 'a'], ['goblin', 12, '고블린 처치', 8, 'a'], ['skeleton', 12, '해골 처치', 14, 'a'], ['golem', 8, '골렘 처치', 40, 'a'], ['bat', 12, '박쥐·새 처치', 3, 'a'],
   ['boss', 2, '보스 처치', 6, 'b'], ['mini', 1, '미니보스 처치', 10, 'b'], ['dodge', 15, '구르기로 회피', 3, 'b'], ['skill', 20, '스킬 쓰기', 3, 'b'], ['enh', 5, '장비 강화하기', 4, 'b', s => s.smithFreed], ['synth', 3, '장비 합성하기', 5, 'b', s => s.smithFreed], ['tower', 1, '차원의 탑 도전', 12, 'b'],
-  ['chest', 5, '상자 열기', 3, 'c'], ['wander', 1, '떠돌이 상인에게 물건 사기', 8, 'c'], ['vault', 1, '보물방 들어가기', 8, 'c'], ['sweep', 1, '보물방 싹쓸이', 15, 'c'], ['rough', 1, '험한 길 돌파', 12, 'c'] ];
+  ['chest', 5, '상자 열기', 3, 'c'], ['wander', 1, '떠돌이 상인에게 물건 사기', 8, 'c'], ['rough', 1, '험한 길 돌파', 12, 'c'] ];
 // ---------- 상태 ----------
 function qs() { const q = S.quest || (S.quest = {}); q.cnt = q.cnt || {}; q.act = q.act || {}; q.done = q.done || {}; return q; }
 const Q_V = { enh: s => s.bestEnh, gear: s => { let n = 0; for (const k in (s.codex && s.codex.gear) || {}) if (s.codex.gear[k]) n++; return n; }, ally: s => (s.ally && s.ally.lv) || 1, tower: s => (s.tower && s.tower.best) || 0 };
@@ -83,7 +83,7 @@ const qNpcName = k => (TOWN_SPOTS.find(s => s.key === k) || {}).name || k;
 const qDayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const qDayReward = i => ({ gold: qGold(45 + i * 20)(S), gems: 5, items: [{ potion: 3 }, { protect: 1 }, S.maxStage >= 40 ? { crystal: 3 } : { luck1: 1 }][i] }), qDayAll = () => ({ gems: 15, items: S.maxStage >= 55 ? { awk2: 1 } : S.maxStage >= 10 ? { awk1: 1 } : { potion: 5 } });
 function qDaily() {   // 날짜가 바뀌면 새로 뽑아요. 못 받은 보상은 대신 챙겨 줘요
-  const Q = qs(), key = qDayKey(); if (Q.day && Q.day.key === key) return Q.day; if (S.maxStage < 3) return null;
+  const Q = qs(), key = qDayKey(); if (Q.day && Q.day.key === key) { for (const d of Q.day.list) if ((d.k === 'vault' || d.k === 'sweep') && !d.got && qProg([d.k, d.n], d.base) < d.n) Object.assign(d, { k: 'chest', n: 5, t: '상자 열기', base: Q.cnt.chest || 0 }); return Q.day; } if (S.maxStage < 3) return null;
   if (Q.day) { let n = 0; Q.day.list.forEach((d, i) => { if (!d.got && qProg([d.k, d.n], d.base) >= d.n) { d.got = 1; qGive(qDayReward(i)); n++; } }); if (Q.day.list.every(d => d.got) && !Q.day.all) { qGive(qDayAll()); n++; } if (n) toast(`어제 못 받은 의뢰 보상 ${n}개를 챙겨 뒀어요`, '#ffd86b'); }
   let h = 7; for (const c of key + (S.name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; const R = mulberry32(h), list = []; for (const g of ['a', 'b', 'c']) { const p = DAILY_Q.filter(d => d[4] === g && S.maxStage >= d[3] && (!d[5] || d[5](S))); const d = p[Math.floor(R() * p.length)]; list.push({ k: d[0], n: d[1], t: d[2], base: Q.cnt[d[0]] || 0 }); }
   Q.day = { key, list, all: 0 }; uiDirty = true; return Q.day;

@@ -8,10 +8,14 @@ function evFree(x, m = 30) {
   const L = level; return x > 160 && x < L.w - 190 && [-m, -m / 2, 0, m / 2, m].every(d => solidGroundAt(x + d)) && !L.pits.some(p => x > p[0] - m && x < p[1] + m) && !L.spikes.some(s => x > s.x - m && x < s.x + s.w + m) && !(L.springs || []).some(s => Math.abs(x - s.x - 7) < m + 6) && !(L.zones || []).some(z => x > z.x - m && x < z.x + z.w + m) && !(L.warps || []).some(w => Math.abs(x - w.x) < m + 8) && !(L.drafts || []).some(d => x > d.x - m && x < d.x + d.w + m)
     && !(L.pend || []).some(d => Math.abs(x - d.x) < m + 20) && !L.chests.some(c => c.y > GROUND - 30 && Math.abs(c.x + 6 - x) < m + 8) && !(L.cage && Math.abs(L.cage.x + 13 - x) < m + 40) && !(L.evs || []).some(e => Math.abs(e.x - x) < 200) && !L.plats.some(p => x > p.x - 20 && x < p.x + p.w + 16 && p.y > GROUND - 92);
 }
+// v0.49.1: 보물방은 한 번 들어가면 8스테이지를 더 깨야 다시 나와요. 오래 못 만나면(25번) 꼭 나와요
+const VAULT_GAP = 8, VAULT_SURE = 25;
+function vaultChance() { const n = S.vaultN || 0; if (n < VAULT_GAP) return 0; if (n >= VAULT_SURE) return 1; const want = typeof Q_BY !== 'undefined' && Object.keys(qs().act).some(i => Q_BY[i] && /^(vault|sweep)$/.test(Q_BY[i].goal[0])); return want ? 0.35 : 0.15; }
 function placeEvents() {   // enterField 끝에서 불러요
   VLT = null; level.evs = []; level.fork = null; level.rough = level.rough || false; closeEv(); if (S.stage < EV_MIN_STAGE && !EN.on) return; const w = level.w;
-  const p = w > 1600 ? 1 : w > 1350 ? 0.75 : w > 1120 ? 0.42 : 0; if (Math.random() >= p) return; const kinds = Math.random() < 0.5 ? ['shop', 'vault'] : ['vault', 'shop'], n = w > 1600 ? 2 : 1;
-  for (const k of kinds.filter(k => k !== 'vault' || evAlone()).slice(0, n)) for (let t = 0; t < 60; t++) { const x = Math.round(w * (0.3 + Math.random() * 0.5)); if (!evFree(x, 34)) continue; level.evs.push(k === 'shop' ? { k, x, ware: evWares() } : { k, x, used: false }); level.deco = level.deco.filter(d => Math.abs(d.x + 5 - x) > 44); break; }
+  if (w <= 1120) return;
+  const kinds = []; if (evAlone() && Math.random() < vaultChance()) kinds.push('vault'); else if (Math.random() < (w > 1600 ? 0.4 : 0.25)) kinds.push('shop');
+  for (const k of kinds) for (let t = 0; t < 60; t++) { const x = Math.round(w * (0.3 + Math.random() * 0.5)); if (!evFree(x, 34)) continue; level.evs.push(k === 'shop' ? { k, x, ware: evWares() } : { k, x, used: false }); level.deco = level.deco.filter(d => Math.abs(d.x + 5 - x) > 44); break; }
 }
 function evWares() {
   const g = monsterStats(S.maxStage, false).gold, t = baseTierForStage(S.maxStage), bk = rollBuffKey(), it = (k, n, price, off) => ({ k, n, price: Math.max(10, Math.floor(price)), off }), el = pick(Object.keys(ELEMENT_NAMES));
@@ -52,7 +56,7 @@ const VAULTS = [
   { name: '용수철 금고', plats: [[60, 84, 60], [170, 58, 76], [300, 84, 60], [180, 92, 56]], top: [208, 92], ch: [[90, 84], [330, 84], [430, 0]], spikes: [], springs: [130, 280] },
 ];
 function enterVault(e) {
-  e.used = true; qEv('vault'); const D = pick(VAULTS), w = 470, keep = {}; for (const k of ['mons', 'drops', 'coins', 'projs', 'eprojs', 'hazards', 'pfx', 'rain', 'pillars', 'kills', 'total', 'cleared', 'bossDead', 'hasBoss']) keep[k] = world[k];
+  e.used = true; S.vaultN = 0; qEv('vault'); const D = pick(VAULTS), w = 470, keep = {}; for (const k of ['mons', 'drops', 'coins', 'projs', 'eprojs', 'hazards', 'pfx', 'rain', 'pillars', 'kills', 'total', 'cleared', 'bossDead', 'hasBoss']) keep[k] = world[k];
   VLT = { level, keep, x: e.x }; for (const k in keep) world[k] = Array.isArray(keep[k]) ? [] : typeof keep[k] === 'number' ? 0 : false;
   const kinds = [Math.random() < 0.45 ? 'gold' : 'iron', Math.random() < 0.16 && S.stage > 10 ? 'mimic' : 'wood', pick(['gem', 'potion', 'iron']), pick(['wood', 'gem', 'potion'])], mk = (x, h, k) => ({ x: Math.round(x - 6), y: GROUND - h - 10, w: 12, h: 10, opened: false, kind: k, hp: 0, shk: 0 }), coins = [], v = evG() * 0.45, C = (x, y) => coins.push({ x, y, v, o: Math.random() * 6 });
   for (const [x, h, pw] of D.plats) for (let i = 0; i < Math.floor(pw / 16); i++) C(x + 9 + i * 16, GROUND - h - 12); for (let i = 0; i < 6; i++) C(370 + i * 14, GROUND - 12 - Math.sin(i / 5 * 3.14) * 26); for (let i = 0; i < 4; i++) C(D.top[0] - 21 + i * 14, GROUND - D.top[1] - 30);
@@ -74,7 +78,7 @@ function updateEvents(dt) {
 }
 // ---------- 갈림길 ----------
 function evOnClear() {   // 필드를 깼을 때
-  if (scene !== 'field' || level.vault) return; if (level.rough) { qEv('rough'); const x = heroCx(); dropItem(genItem(rollTier(S.stage), rollRarity(3, 2)), x, hero.y); dropMat(S.stage >= 40 ? 'crystal' : S.stage >= SHARD_STAGE ? 'shard' : 'potion', x, hero.y, randi(2, 4)); if (S.stage >= 10 && Math.random() < 0.12) dropMat(S.stage >= 55 ? 'awk2' : 'awk1', x, hero.y, 1); log('<b style="color:#ff8a7a">험한 길</b>을 돌파했어요! 보상을 받았어요', 'great'); toast('험한 길 돌파! 보상이 떨어졌어요', '#ff9f5a'); }
+  if (scene !== 'field' || level.vault) return; S.vaultN = (S.vaultN || 0) + 1; if (level.rough) { qEv('rough'); const x = heroCx(); dropItem(genItem(rollTier(S.stage), rollRarity(3, 2)), x, hero.y); dropMat(S.stage >= 40 ? 'crystal' : S.stage >= SHARD_STAGE ? 'shard' : 'potion', x, hero.y, randi(2, 4)); if (S.stage >= 10 && Math.random() < 0.12) dropMat(S.stage >= 55 ? 'awk2' : 'awk1', x, hero.y, 1); log('<b style="color:#ff8a7a">험한 길</b>을 돌파했어요! 보상을 받았어요', 'great'); toast('험한 길 돌파! 보상이 떨어졌어요', '#ff9f5a'); }
   if (EN.on || !evAlone() || S.stage < FORK_MIN_STAGE || isBossStage(S.stage) || S.stage + 1 > Math.min(S.maxStage, 100) || isBossStage(S.stage + 1) || Math.random() > 0.5) return; const x = level.portalX - 78; if (level.pits.some(p => x > p[0] - 24 && x < p[1] + 24) || level.spikes.some(s => x > s.x - 24 && x < s.x + s.w + 24)) return; level.fork = { x }; level.deco = level.deco.filter(d => Math.abs(d.x + 5 - x) > 34);
 }
 function roughMon(m) { m.maxHp *= 1.6; m.hp = m.maxHp; m.atk *= 1.25; m.gold *= 2; m.rough = true; }

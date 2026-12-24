@@ -50,7 +50,8 @@ function newState() {
 // 저장 데이터를 최신 형식으로 맞추기 (예전 버전 저장도 불러올 수 있게)
 function parseState(obj) {
   {
-    const s = Object.assign(newState(), obj);
+    const s = Object.assign(newState(), obj), D0 = newState();
+    for (const k in D0) if (D0[k] !== null && s[k] == null || typeof D0[k] === 'number' && !Number.isFinite(s[k])) s[k] = D0[k];   // v0.49.1: 빠지거나 깨진 값은 기본값으로
     if (!obj.tut) s.tut = { step: 0, done: true, tips: { smith: 1, boss: 1, auto: 1, ult: 1, spike: 1 } };   // 예전 세이브는 튜토리얼 생략
     if (!('smithFreed' in obj)) { s.smithFreed = s.trainerFreed = s.museumFreed = true; }   // v0.39 이전 세이브는 모든 NPC 해금 유지 (구출 대상 아님)
     s.tut.tips = s.tut.tips || {};
@@ -90,8 +91,14 @@ function parseState(obj) {
 const slotKey = i => 'pixel-rpg-slot-' + i;
 let currentSlot = null;
 function readSlot(i) {
-  try { const raw = localStorage.getItem(slotKey(i)); return raw ? parseState(JSON.parse(raw)) : null; } catch (e) { return null; }
+  const load = raw => { const o = JSON.parse(raw); if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('bad'); return parseState(o); };
+  let raw = null; try { raw = localStorage.getItem(slotKey(i)); } catch (e) { return null; }
+  if (raw == null) return null;
+  try { return load(raw); } catch (e) { console.warn('save', e); }
+  try { return load(localStorage.getItem(slotKey(i) + '-bak')); } catch (e) { return null; }   // v0.49.1: 저장이 깨졌으면 예비 저장으로
 }
+let bakT = 0;
+function backupSlot() { if (currentSlot == null || TR) return; bakT = Date.now(); try { localStorage.setItem(slotKey(currentSlot) + '-bak', localStorage.getItem(slotKey(currentSlot))); } catch (e) { /* 무시 */ } }
 function migrateOldSave() {
   try {
     const old = localStorage.getItem(SAVE_KEY);
@@ -114,6 +121,7 @@ function saveState() {
   const data = TR ? Object.assign({}, S, TR.backup, { items: Object.assign({}, S.items, { potion: TR.backup.potion }), auto: Object.assign({}, S.auto, { on: TR.backup.autoOn }) })
     : typeof DUEL !== 'undefined' && DUEL.on && DUEL.bak ? Object.assign({}, S, { eq: DUEL.bak.eq }) : S;   // v0.26.1: 실력전 기본 장비는 저장하지 않아요
   try { localStorage.setItem(slotKey(currentSlot), JSON.stringify(data)); } catch (e) { /* 저장 실패는 무시 */ }
+  if (Date.now() - bakT > 300000) backupSlot();   // v0.49.1: 5분마다 예비 저장
   scheduleBackup(data);   // v0.38: 서버에도 백업 (서버 접속 플레이일 때)
 }
 // v0.38: 서버 세이브 백업 (이름 기준) — origin이 달라도 세이브가 사라지지 않게
@@ -843,6 +851,7 @@ function resetWorld() {
 function startGame(slot, fresh) {
   tutStart = true; tutTipT = 0;
   if (fresh) { S = fresh; } else { const st = readSlot(slot); if (!st) return; S = st; }
+  if (S.trialHold) { for (const k in S.trialHold) S.items[k] = (S.items[k] || 0) + S.trialHold[k]; delete S.trialHold; setTimeout(() => toast('시련 도중에 꺼져서 각성 재료를 돌려드렸어요', '#8ae08a'), 2500); }   // v0.49.1
   autoSess = null; autoResume = 0; if (S.auto && S.auto.on) autoSessStart();
   mailT = 0; setTimeout(() => { checkDaily(); updateMailBtn(); }, 1200);
   currentSlot = slot;
@@ -859,11 +868,13 @@ function startGame(slot, fresh) {
   EN.on = false; grantRanks(true);
   if (S.gemBack) { const g = S.gemBack; delete S.gemBack; setTimeout(() => toast(`💎 젬 ${g}개를 받았어요 (지금까지 달성한 도전과제·랭크·도감 보상)`, '#73eff7'), 4000); }
   if (!S.codex || !S.codex.mon) codexMigrate(S, true);
-  saveState();
+  saveState(); backupSlot();
   canvas.focus();
 }
 function backToTitle() {
   $('tut-box').classList.add('hide'); tutShown = '';
+  // v0.49.1: 탑·시련·러시 도중에 나가면 먼저 마을로 정리해요 (안 그러면 다음에 고른 캐릭터에 장비가 덮어써졌어요)
+  if (scene !== 'town' || TR) { hero.dead = false; enterTown(); }
   saveState();
   Multi.leave(true);
   collectLeftovers();
@@ -946,7 +957,7 @@ function titleAction(t, slot) {
   }
   else if (t === 'del') {
     if (v.confirmDel !== slot) { v.confirmDel = slot; setTimeout(() => { if (v.confirmDel === slot) { v.confirmDel = null; renderTitle(); } }, 3000); }
-    else { try { localStorage.removeItem(slotKey(slot)); } catch (e) { /* 무시 */ } v.confirmDel = null; toast(`${slot}번 슬롯을 지웠어요`); }
+    else { try { localStorage.removeItem(slotKey(slot)); localStorage.removeItem(slotKey(slot) + '-bak'); } catch (e) { /* 무시 */ } v.confirmDel = null; toast(`${slot}번 슬롯을 지웠어요`); }
   }
   else if (t === 'import') {
     const target = +$('imp-slot').value;
@@ -1010,6 +1021,7 @@ function enterTown(first = false) {
   if (world.trial && !world.trial.done) {
     const tr = TRIAL[world.trial.lv];
     // v0.25.15: 실패해도 각성석은 전부 돌려받아요 (입장료만 사라져요) → 바로 다시 도전 가능
+    delete S.trialHold;
     addItem(tr.stone, tr.need);
     for (const k in (tr.items || {})) addItem(k, tr.items[k]);   // v0.38: 3차 추가 재료도 반환
     const extraTxt = Object.keys(tr.items || {}).map(k => `${ITEM_DEFS[k].name} ${tr.items[k]}`).join(' · ');
@@ -1094,6 +1106,17 @@ function retryStage() {
   hero.hp = stats.hp; hero.inv = Math.max(hero.inv, 1);
   toast(boss ? '보스 다시 도전!' : `${S.stage}스테이지 다시하기`, '#ffe14d');
   uiDirty = true;
+}
+// v0.49.1: 보스에게 졌을 때 지금 가장 도움이 될 한 가지
+function bossTip() {
+  const w = S.eq.weapon, L = Object.values(S.eq), g = L.filter(Boolean), need = Math.min(baseTierForStage(S.stage), AWAKEN_TIER - 1), av = g.reduce((a, i) => a + i.lvl, 0) / Math.max(1, g.length);
+  if (!w || L.some(i => !i)) return '팁: 비어 있는 장비 칸부터 채워 보세요';
+  if (S.stage >= 60 && w.tier < AWAKEN_TIER) return '팁: 성광 조각을 모아 대장장이에게 무기를 각성해 보세요. 훨씬 세져요';
+  if (g.some(i => i.tier < need - 1)) return '팁: 오래된 장비가 있어요. 이 근처 스테이지에서 새 장비를 구해 보세요';
+  if (av < 7) return '팁: 대장장이에게 장비를 +7까지 강화해 보세요';
+  if (!S.items.potion) return '팁: 체력 물약을 챙겨 오면 훨씬 버티기 쉬워요';
+  if (S.enchanterFreed && !g.some(i => i.ench)) return '팁: 마법부여사에게 장비 인챈트를 받아 보세요';
+  return '팁: 바닥이 빨갛게 빛나면 굴러서 피하세요. 구르는 동안은 안 맞아요';
 }
 function collectLeftovers() {
   for (const c of world.coins) S.gold += c.v;
@@ -2201,6 +2224,7 @@ function updateHero(dt) {
       const wasAuto = S.auto.on && !world.trial && !world.rush, st = S.stage;
       if (!wasAuto && retryOk()) {
         hero.waitRetry = true; uiDirty = true;
+        if (scene === 'boss') toast(bossTip(), '#ffd86b');
         banner = { text: '쓰러졌어요...', sub: scene === 'boss' ? `아래 "보스 다시 도전"${enterKey()} 또는 "마을로"` : `아래 "다시하기"${enterKey()} 또는 "마을로"`, life: 3, max: 3, color: '#ff7a7a' };
         return;
       }
@@ -5991,6 +6015,7 @@ function enterTrial(key) {
   if ((S.items[tr.stone] || 0) < tr.need || !extraOk || S.gold < TRIAL_GOLD(lv)) { toast('재료가 부족해요', '#ff5a5a'); sfx.error(); return; }
   S.items[tr.stone] -= tr.need; S.gold -= TRIAL_GOLD(lv);
   for (const k in extra) S.items[k] -= extra[k];
+  S.trialHold = Object.assign({ [tr.stone]: tr.need }, extra);   // v0.49.1: 도중에 창이 닫혀도 돌려받게
   closeClassModal();
   collectLeftovers();
   scene = 'boss'; level = BOSS_ROOM; resetWorld();
@@ -6009,7 +6034,7 @@ function enterTrial(key) {
 const inTownOk = () => scene === 'town';
 function trialSuccess() {
   const tr = world.trial; if (!tr || tr.done) return;
-  tr.done = true;
+  tr.done = true; delete S.trialHold;
   S.skillLv[tr.key] = tr.lv;
   const sk = SKILLS.find(x => x.key === tr.key);
   slowT = 1; flashT = 1; shake = 0.6; sfx.awaken(); sfx.levelup();
