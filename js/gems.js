@@ -174,6 +174,7 @@ const rankIdx = r => ENDLESS_RANKS.indexOf(r);
 // 작은 픽셀 뱃지 (8×8)
 function drawBadge(x, y, r) {
   if (!r) return;
+  if (!isRetro()) { drawRankArt(x - 4, y - 4, 15, r); return; }
   const i = rankIdx(r), c = i === 7 ? rainbow(Math.floor(T * 6) % 8, 70) : r.color;
   ctx.fillStyle = '#1a1c2c'; ctx.fillRect(x - 1, y - 1, 10, 10);
   ctx.fillStyle = c;

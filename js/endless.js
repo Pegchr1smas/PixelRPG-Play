@@ -31,7 +31,7 @@ function grantRanks(quiet) {
     got[k.name] = 1;
     for (const i in k.reward.items) addItem(i, k.reward.items[i]);
     if (typeof addGems === 'function') addGems(10 * (ENDLESS_RANKS.indexOf(k) + 1));
-    if (!quiet) { banner = { text: `랭크 달성: ${k.name}`, sub: `보상 ${rewardText(k.reward)}`, life: 3, max: 3, color: k.color }; sfx.myth && sfx.myth(); }
+    if (!quiet) { banner = { rank: k, text: `랭크 달성: ${k.name}`, sub: `보상 ${rewardText(k.reward)}`, life: 3, max: 3, color: k.color }; sfx.myth && sfx.myth(); }
     toast(`무한의 지역 ${k.name} 달성! 보상: ${rewardText(k.reward)}`, k.color);
     log(`무한의 지역 랭크 <b style="color:${k.color}">${k.name}</b> 달성 · ${rewardText(k.reward)}`, 'great');
   }
@@ -65,8 +65,8 @@ function endlessSectionHTML() {
   const b = S.endless.best, r = rankOf(b), nx = nextRank(b);
   return `<div class="endless-box">
     <div><b>무한의 지역</b> <small>101층부터 쓰러질 때까지 · 마을로 돌아가도 끝나요</small></div>
-    <div>최고 기록 <b>${b || '-'}${b ? '층' : ''}</b> ${r ? `<span class="rank" style="color:${r.color}">${r.name}</span>` : ''} · 도전 ${S.endless.runs}번${nx ? ` · 다음 랭크 <span style="color:${nx.color}">${nx.name}</span> ${nx.min}층` : ''}</div>
-    <div class="rank-row">${ENDLESS_RANKS.map(k => `<span class="${b >= k.min ? 'on' : ''}" style="--rc:${k.color}">${k.name}<small>${k.min}</small></span>`).join('')}</div>
+    <div>최고 기록 <b>${b || '-'}${b ? '층' : ''}</b> ${r ? `<span class="rank" style="color:${r.color}">${rankImg(r, 30)}${r.name}</span>` : ''} · 도전 ${S.endless.runs}번${nx ? ` · 다음 랭크 <span style="color:${nx.color}">${nx.name}</span> ${nx.min}층` : ''}</div>
+    <div class="rank-row">${ENDLESS_RANKS.map(k => `<span class="${b >= k.min ? 'on' : ''}" style="--rc:${k.color}">${rankImg(k, 58, b < k.min)}${k.name}<small>${k.min}</small></span>`).join('')}</div>
     <button class="big-btn" id="btn-endless">무한의 지역 도전</button></div>`;
 }
 

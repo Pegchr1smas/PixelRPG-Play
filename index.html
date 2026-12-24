@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#14121f">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon.png">
-  <title>픽셀 RPG v0.45</title>
+  <title>픽셀 RPG v0.46</title>
   <meta name="claude:search" content="A playable pixel-art 2D side-scrolling action RPG with real-time co-op rooms, save slots, five classes, player levels and auto-hunt, across sixteen regions with walled boss arenas: run, dodge-roll, jump platforms and fight with swords, daggers, axes, spears or bows. Collect gear in six rarities up to mythic, merge three into the next rarity, enhance, awaken dragon-scale gear into a rainbow holy ore, and enchant weapons with fire, poison, lightning or ice. Big game screen with a slide-out inventory drawer, chiptune music and a developer mode.">
   <!-- 한글 픽셀 폰트 (인터넷이 없으면 기본 폰트로 표시돼요) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
@@ -73,6 +73,7 @@
       </div>
 
       <div class="touch">
+        <div id="stick-zone"><div id="stick"><i></i></div></div>
         <div class="pad pad-l">
           <button data-touch="jump" class="up">▲</button>
           <button data-touch="left">◀</button>
@@ -118,7 +119,7 @@
 
   <!-- 가방 · 합성 · 강화 등은 오른쪽에서 열리는 서랍 -->
   <aside id="drawer" class="drawer panel">
-    <div class="drawer-head"><b>인벤토리</b><div><button id="btn-close-drawer" class="ghost small">닫기 <small>I</small></button></div></div>
+    <div class="drawer-head"><span><b>인벤토리</b><span id="m-money"></span></span><div><button id="btn-close-drawer" class="ghost small">닫기 <small>I</small></button></div></div>
     <nav class="tabs">
       <button class="tab-btn active" data-tab="bag">가방</button>
       <button class="tab-btn" data-tab="synth" id="tab-btn-synth">합성</button>
@@ -340,9 +341,11 @@
   <script src="js/arm32.js"></script>
   <script src="js/item32.js"></script>
   <script src="js/boss32.js"></script>
+  <script src="js/trial32.js"></script>
   <script src="js/stage32.js"></script>
   <script src="js/efx32.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/touch32.js"></script>
   <script src="js/ai32.js"></script>
   <script src="js/world32.js"></script>
   <script src="js/worldart.js"></script>

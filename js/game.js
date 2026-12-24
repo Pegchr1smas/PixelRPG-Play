@@ -896,7 +896,7 @@ function renderTitle() {
     cards.push(`<div class="slot-card">
       <div class="slot-no">${i}</div>
       <div class="slot-icon">${w ? `<img src="${itemIconURL(w)}" alt="">` : ''}</div>
-      <div class="slot-info"><b>${titleRank(st) ? `<span style="color:${titleRank(st).color}">[${titleRank(st).name}]</span> ` : ''}${escapeHtml(st.name || '이름 없음')}</b> <span class="cls">${CLASSES[st.cls] ? CLASSES[st.cls].name : ''} Lv.${st.lv}</span>
+      <div class="slot-info"><b>${titleRank(st) ? `${rankImg(titleRank(st), 22)}<span style="color:${titleRank(st).color}">[${titleRank(st).name}]</span> ` : ''}${escapeHtml(st.name || '이름 없음')}</b> <span class="cls">${CLASSES[st.cls] ? CLASSES[st.cls].name : ''} Lv.${st.lv}</span>
         <div>최고 스테이지 ${Math.min(100, st.maxStage)}${st.endless && st.endless.best ? ` · 무한 ${st.endless.best}층 ${(rankOf(st.endless.best) || {}).name || ''}` : ''} · ${fmt(st.gold)}G · 마지막 ${date}</div></div>
       <div class="slot-btns"><button data-t="load" data-slot="${i}" class="small">이어하기</button>
         <button data-t="code" data-slot="${i}" class="small">💾 백업</button>
@@ -4283,7 +4283,8 @@ function renderSettings() {
       <div class="set-row"><label class="toggle"><input type="checkbox" id="opt-autopot" ${S.autoPotion !== false ? 'checked' : ''}><span></span>자동 사냥 중 물약 자동 구매 (최대 5개, 골드의 30%까지)</label></div>
       <div class="set-row">조작 방식 <select id="opt-ctrl"><option value="kb" ${ctrlMode === 'kb' ? 'selected' : ''}>키보드</option><option value="touch" ${ctrlMode === 'touch' ? 'selected' : ''}>터치 (모바일)</option></select></div>
       ${ctrlMode === 'touch' ? `<div class="set-row"><label class="toggle"><input type="checkbox" id="opt-lefty" ${touchUi.lefty ? 'checked' : ''}><span></span>왼손잡이 (공격 버튼을 왼쪽에)</label></div>` : ''}
-      ${ctrlMode === 'touch' ? `<div class="set-row">화면 버튼 <select id="opt-tb"><option value="s" ${touchUi.size === 's' ? 'selected' : ''}>작게</option><option value="m" ${touchUi.size === 'm' ? 'selected' : ''}>보통</option><option value="l" ${touchUi.size === 'l' ? 'selected' : ''}>크게</option><option value="xl" ${touchUi.size === 'xl' ? 'selected' : ''}>아주 크게</option></select>
+      ${ctrlMode === 'touch' ? `<div class="set-row">이동 방식 <select id="opt-stick"><option value="1" ${touchUi.stick !== 0 ? 'selected' : ''}>스틱 (화면 아무 데나 밀기)</option><option value="0" ${touchUi.stick === 0 ? 'selected' : ''}>◀ ▶ 버튼</option></select></div>
+      <div class="set-row"><label class="toggle"><input type="checkbox" id="opt-vib" ${touchUi.vib !== 0 ? 'checked' : ''}><span></span>버튼 누를 때 짧은 진동 (안드로이드)</label></div><div class="set-row">화면 버튼 <select id="opt-tb"><option value="s" ${touchUi.size === 's' ? 'selected' : ''}>작게</option><option value="m" ${touchUi.size === 'm' ? 'selected' : ''}>보통</option><option value="l" ${touchUi.size === 'l' ? 'selected' : ''}>크게</option><option value="xl" ${touchUi.size === 'xl' ? 'selected' : ''}>아주 크게</option></select>
         <select id="opt-ta"><option value="dark" ${touchUi.alpha === 'dark' ? 'selected' : ''}>진하게</option><option value="mid" ${touchUi.alpha === 'mid' ? 'selected' : ''}>보통</option><option value="light" ${touchUi.alpha === 'light' ? 'selected' : ''}>연하게</option></select></div>` : ''}
       <h5>이동 속도</h5>
       <div class="set-row"><span>지금 최대 <b>${Math.round(moveMax() * 100)}%</b> (신발 재질·강화, 신속 물약 · 상한 ${Math.round(MOVE_CAP * 100)}%) · 고른 속도 <b id="move-v">${S.moveSet ? S.moveSet + '%' : '최대'}</b></span>
@@ -4327,7 +4328,8 @@ function renderSkillbar() {
   `<button class="skill-btn potion" data-potion="1" title="체력 물약 · ${POTION_CD}초마다">${skIc('potion')}${isRetro() ? '' : `<span class="sk-num">${S.items.potion}</span>`}<span class="sk-key">${K('potion')[0] || 'Q'}</span><span class="sk-name">회복 물약 ${S.items.potion}</span><span class="sk-cd" id="cd-potion"></span></button>`);
 
   const sc = $('scene-ctrl');
-  if (scene === 'town') {
+  if (isTouchUi() && !isRetro() && scene !== 'title') setHTML(sc, touchCtrlHTML());
+  else if (scene === 'town') {
     setHTML(sc, `<div class="stage-nav"><button class="ghost small" data-stage="-1" ${S.stage <= 1 ? 'disabled' : ''}>&lt;</button>
       <button class="stage-pick" data-stagesel="1" title="스테이지 선택">스테이지 <b>${S.stage}</b> ▾</button>
       <button class="ghost small" data-stage="1" ${S.stage >= S.maxStage ? 'disabled' : ''}>&gt;</button></div>
@@ -5164,6 +5166,8 @@ $('settings-body').addEventListener('change', e => {
   if (id === 'opt-autopot') S.autoPotion = e.target.checked;
   if (id === 'opt-ctrl') { setCtrlMode(e.target.value, true); renderSettings(); }
   if (id === 'opt-tb') { touchUi.size = e.target.value; applyTouchUi(); }
+  if (id === 'opt-stick') { touchUi.stick = +e.target.value; applyTouchUi(); }
+  if (id === 'opt-vib') { touchUi.vib = e.target.checked ? 1 : 0; applyTouchUi(); }
   if (id === 'opt-lefty') { touchUi.lefty = e.target.checked; applyTouchUi(); }
   if (id === 'opt-ta') { touchUi.alpha = e.target.value; applyTouchUi(); }
   if (id === 'opt-hidetitle') S.hideTitle = e.target.checked;
@@ -5829,7 +5833,7 @@ function towerAugPick(minTier = 0, after) {
   const opts = rollAugs(3, minTier);
   $('tower-title').textContent = `${TR.floor}층 클리어! 증강을 하나 골라요`;
   $('tower-body').innerHTML = `<div class="aug-pick">${opts.map(a => `<button class="aug-card t${a.tier}" data-aug="${a.id}">
-      <em style="color:${AUG_TIERS[a.tier].color}">${AUG_TIERS[a.tier].name} · ${a.cat}</em><b>${a.name}</b><span>${a.desc}</span>${TR.augs[a.id] ? `<small>보유 ${TR.augs[a.id]}</small>` : ''}</button>`).join('')}</div>
+      ${augMedal(a.tier)}<em style="color:${AUG_TIERS[a.tier].color}">${AUG_TIERS[a.tier].name} · ${a.cat}</em><b>${a.name}</b><span>${a.desc}</span>${TR.augs[a.id] ? `<small>보유 ${TR.augs[a.id]}</small>` : ''}</button>`).join('')}</div>
     ${augListHTML()}
     <p class="hint">코인 ${TR.coins} · 다시 뽑기는 상점 이벤트에서</p>`;
   $('tower-modal').classList.remove('hide');
@@ -6067,10 +6071,11 @@ function setCtrlMode(m, announce) {
   if (announce) toast(m === 'touch' ? '터치 조작으로 바꿨어요' : '키보드 조작으로 바꿨어요');
 }
 // 튜토리얼·도움말 문구를 조작 방식에 맞게 바꿔요
-const TOUCH_WORDS = [
-  ['<b>←→</b> 또는 <b>A / D</b>로', '왼쪽 <b>◀ ▶</b> 버튼으로'], ['<b>Space</b> (또는 ↑ / W)로', '<b>점프</b> 버튼으로'],
+const touchUiStick = () => !isRetro() && touchUi.stick !== 0;
+const TOUCH_WORDS = () => [
+  ['<b>←→</b> 또는 <b>A / D</b>로', touchUiStick() ? '화면 왼쪽을 누른 채 <b>좌우로 밀어서</b>' : '왼쪽 <b>◀ ▶</b> 버튼으로'], ['<b>Space</b> (또는 ↑ / W)로', '<b>점프</b> 버튼으로'],
   ['서서 <b>E</b>를 눌러', '서서 <b>대화</b> 버튼을 눌러 (또는 상인을 탭해서)'], ['<b>J</b>로 공격', '<b>공격</b> 버튼으로 공격'],
-  ['<b>I</b>로 가방을', '위쪽 <b>가방</b> 버튼으로 가방을'], ['<b>Shift</b>를 누른 채', '<b>달리기</b> 버튼을 누른 채'],
+  ['<b>I</b>로 가방을', '위쪽 <b>가방</b> 버튼으로 가방을'], ['<b>Shift</b>를 누른 채', touchUiStick() ? '스틱을 <b>끝까지</b> 민 채' : '<b>달리기</b> 버튼을 켠 채'],
   ['<b>C</b>로 회피', '<b>회피</b> 버튼으로 회피'], ['<b>1</b>번 키로 스킬', '아래 <b>1번 스킬</b> 버튼으로 스킬'],
   ['물약(<b>Q</b>)', '<b>물약</b> 버튼'], ['<b>T</b>를 누르면', '아래 <b>자동</b> 버튼을 누르면'], ['<b>6</b> (또는 R)', '<b>필살기</b> 버튼'],
 ];
@@ -6080,7 +6085,7 @@ const kbWords = () => [
   ['<b>Shift</b>를 누른 채', `${Kb('run')}를 누른 채`], ['<b>C</b>로 회피', `${Kb('dodge')}로 회피`], ['<b>1</b>번 키로 스킬', `${Kb('sk1')} 키로 스킬`],
   ['물약(<b>Q</b>)', `물약(${Kb('potion')})`], ['<b>T</b>를 누르면', `${Kb('auto')}를 누르면`], ['<b>6</b> (또는 R)', Kb('ult')],
 ];
-const ctrlText = t => (ctrlMode === 'touch' ? TOUCH_WORDS : kbWords()).reduce((a, [f, r]) => a.split(f).join(r), t);
+const ctrlText = t => (ctrlMode === 'touch' ? TOUCH_WORDS() : kbWords()).reduce((a, [f, r]) => a.split(f).join(r), t);
 function openCtrlPick() {
   const rec = isTouchDevice() ? 'touch' : 'kb';
   $('ctrl-body').innerHTML = `<p class="hint" style="text-align:center">어떻게 플레이할까요? 나중에 설정에서 바꿀 수 있어요.</p>
@@ -6098,7 +6103,7 @@ $('ctrl-body').addEventListener('click', e => {
 let touchUi = (() => { try { return Object.assign({ size: 'm', alpha: 'mid' }, JSON.parse(localStorage.getItem('prpg-touchui') || '{}')); } catch (e) { return { size: 'm', alpha: 'mid' }; } })();
 function applyTouchUi() {
   const b = document.body.classList;
-  b.remove('tb-s', 'tb-l', 'ta-dark', 'ta-light', 'lefty');
+  b.remove('tb-s', 'tb-l', 'tb-xl', 'ta-dark', 'ta-light', 'lefty'); b.toggle('stick', touchUi.stick !== 0); if (typeof fitView === 'function') fitView();
   if (touchUi.lefty) b.add('lefty');
   if (touchUi.size !== 'm') b.add('tb-' + touchUi.size);
   if (touchUi.alpha !== 'mid') b.add('ta-' + touchUi.alpha);
@@ -6153,6 +6158,7 @@ function updateTouchSkills() {
   }
 }
 function updateTouchUi() {
+  touchTick();
   updateTouchSkills();
   if (performance.now() - touchPlaceT > 1000) { touchPlaceT = performance.now(); placeTouchPads(); }
   const tw = scene === 'town'; if (tw !== inTownCls) { inTownCls = tw; document.body.classList.toggle('in-town', tw); }
