@@ -563,7 +563,7 @@ function flashSprite(cv) {
 // 아이템 아이콘
 const iconKey = it => (it.slot === 'weapon' ? 'w_' + (it.wtype || 'sword') : it.slot);
 function itemIcon(it) {
-  if (it.slot === 'weapon' && (it.wtype || 'sword') === 'sword' && typeof swordIcon === 'function') return swordIcon(it);   // v0.41: 64칸 도트 검
+  if (it.slot === 'weapon' && (it.wtype || 'sword') === 'sword' && typeof swordIcon === 'function' && !isRetro()) return swordIcon(it);   // v0.41: 64칸 도트 검
   const mat = MATERIALS[it.tier];
   // v0.25.11: 재질마다 다른 그림 (gear.js)
   if (typeof gearIconRows === 'function') {
@@ -731,7 +731,7 @@ const HELD = {
 };
 function heldWeapon(it) {
   const type = it.wtype || 'sword';
-  if (type === 'sword' && typeof heldSword === 'function') return heldSword(it);
+  if (type === 'sword' && typeof heldSword === 'function' && !isRetro()) return heldSword(it);
   const mat = MATERIALS[it.tier];
   if (typeof gearHeld === 'function') {   // v0.25.11: 재질마다 다른 무기 모양
     const h = gearHeld(type, it.tier);
@@ -1537,9 +1537,9 @@ function bossSprite(name, variant = 'n') {
 // =====================================================================
 //  v0.20: 넓어진 마을 (하늘은 고정, 거리는 화면을 따라 움직여요)
 // =====================================================================
-let _townStreet = null;
+const _townStreets = {};
 function getTownStreet(TW, H, GROUND) {
-  if (_townStreet) return _townStreet;
+  const tk = isRetro() ? 'retro' : 'new'; if (_townStreets[tk]) return _townStreets[tk];
   const cv = document.createElement('canvas'); cv.width = TW; cv.height = H;
   const g = cv.getContext('2d');
   const rnd = mulberry32(778);
@@ -1604,11 +1604,16 @@ function getTownStreet(TW, H, GROUND) {
   // v0.24: 허수아비 훈련장 (울타리)
   g.fillStyle = '#8b5a2b'; for (const fx of [630, 690]) { g.fillRect(fx, GROUND - 14, 3, 14); } g.fillRect(630, GROUND - 11, 63, 2); g.fillRect(630, GROUND - 6, 63, 2);
   // 땅
-  groundStrip(g, TW, H, GROUND, '#b89a6a', '#8a6a4a', '#6a4a32', rnd, false);
+  if (isRetro()) {
+    g.fillStyle = '#b89a6a'; g.fillRect(0, GROUND, TW, 5);
+    g.fillStyle = '#8a6a4a'; g.fillRect(0, GROUND + 5, TW, 2);
+    g.fillStyle = '#6a4a32'; g.fillRect(0, GROUND + 7, TW, H - GROUND - 7);
+    for (let i = 0; i < 140; i++) { g.fillStyle = rnd() < 0.5 ? '#8a6a4a' : '#b89a6a'; g.fillRect((rnd() * TW) | 0, GROUND + 9 + ((rnd() * (H - GROUND - 10)) | 0), 3, 1); }
+  } else groundStrip(g, TW, H, GROUND, '#b89a6a', '#8a6a4a', '#6a4a32', rnd, false);
   // 가로등
   for (const lx of [100, 250, 384, 560, 640]) {
     g.fillStyle = '#1a1c2c'; g.fillRect(lx, GROUND - 34, 2, 34);
     g.fillStyle = '#ffe08a'; g.fillRect(lx - 2, GROUND - 38, 6, 5);
   }
-  _townStreet = cv; return cv;
+  _townStreets[tk] = cv; return cv;
 }

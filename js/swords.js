@@ -27,6 +27,21 @@ const SWORD_ART = [
   { p: '1a1c2c ffffff fff3d0 ecd49c ffe88a ffd23f f0a01e b8621b fff4b0 b8f0ff 4aa8f4 e4eaf8 b4c0de 7f8cb8 1c50b8 7a5c3c 6e3318 f4f7fd b8c0de',
     r: '//(23.)A/(22.)ABA/(21.)ABCDA/(21.)ABCDA/(20.)ABBCDDA(9.)E/(20.)ABBCDDA(8.)EBE/(10.)E(8.)A(3B)C(3D)A(8.)E/(9.)EBE(6.)AA(3B)C(3D)AA/(10.)E(6.)AF(3B)FGH(3D)HA/(16.)AFA(3B)FGH(3D)AHA/(15.)AFAA(3B)FBH(3D)AAHA/(16.)AFA(6B)(3D)AHA/(17.)AFIIBFBHDGGHA/(18.)ABBII(3G)DDA/(18.)A(3B)FGH(3D)A/(13.)B(4.)A(3B)FGH(3D)A/(18.)A(3B)FGH(3D)A(4.)B/(18.)A(3B)FGH(3D)A/(18.)A(3B)FBH(3D)A/(18.)A(6B)(3D)A/(18.)A(3B)FBH(3D)A/(18.)A(3B)FGH(3D)A/(18.)A(3B)FGH(3D)A/(18.)A(3B)FGH(3D)A/(18.)A(3B)FGH(3D)A/(18.)A(3B)FGH(3D)A/(18.)A(3B)FBH(3D)A/(18.)A(6B)(3D)A/(18.)A(3B)FBH(3D)A/(18.)A(3B)FGH(3D)A/(18.)A(3B)FGH(3D)A/(18.)A(3B)FGH(3D)A/(18.)A(3B)FIH(3D)A/(16.)(3A)BBIFIHFDD(3A)/(15.)A(6I)BJJ(6F)A/(14.)AI(3F)IFB(3J)KGF(3G)FA/(13.)AIFLMMLI(3J)KKFMNNMGFA/(13.)ABMMBMIBJJKKOLFNLNNLA/(12.)A(3M)BMLBAAKOOAALMNL(3N)A/(12.)ABMLBMLAAHDHPQAAMNLMNLA/(11.)ABMLBMLA..ADQPA..AMNLMNLA/(11.)ABMLBAA..ARRNSSA..AALMNLA/(10.)ABALBA(4.)AR(3S)NA(4.)ALMALA/(11.)AMLA(5.)ASRSNSA(5.)AMNA/(11.)ALA(6.)ARRNSSA(6.)AMA/(12.)A(7.)AFF(3H)A(7.)A/(20.)ASRSNSA/(20.)ARRNSSA/(20.)AR(3S)NA/(20.)ASRSNSA/(20.)AFF(3H)A/(21.)AIFFA/(20.)AIFGHFA/(20.)AFG(3H)A/(21.)AGHHA/(21.)ADGPA/(22.)AHA/(22.)AQA/(23.)A///' },
 ];
+// 손에 들 때: 나무~미스릴은 짧은 그림을 써요 (뒤로 갈수록 커져요)
+const SWORD_HELD = [
+  { px: 22.5, py: 30, w: 45, h: 44, p: '1a1c2c f0c78c a86c3c cf965a 74442a 4a281c 4a9a38 8fd04a d8f078 ecd49a a8824a d8ae7c 6e4a30 a87850',
+    r: '//////(21.)(3A)/(21.)BCC/(20.)ADCEA/(19.)ABDCECA/(19.)ABDCECA/(19.)ABDFEG(3A)/(19.)ABDCGCA/(16.)AA.ABGCECA/(15.)AHIAAGDCECA/(15.)AHHIGBDCFCA/(16.)AGHAGDCFCA/(17.)(3A)BGCFCA..AA/(19.)ABECGCA.AIHA/(19.)ABECFGAAIHHA/(19.)ABECECGAHGA/(19.)ABECECAGAA/(17.)(3A)(3J)ECAAGA/(15.)AAB(4D)CKKEECAA/(14.)AB(3D)C(3J)(6E)CA/(13.)ABDDCC(4E)KKF(4E)CA/(13.)ABDCEAA(3J)F(3A)FEECA/(13.)ABDEA..ALMNKA.AFECA/(13.)ADCEA..A(3N)A..AFEEA/(15.)A(4.)ALMNA(4.)A/(20.)ALNMA/(20.)A(3N)A/(20.)ALMNA/(20.)ALNMA/(20.)ADDEA/(20.)ACCEA/(20.)ACCEA/(21.)EEF/(21.)(3A)/////' },
+  { px: 22.5, py: 32, w: 45, h: 47, p: '1a1c2c eceff2 3a4050 8a92a0 b9c0c8 5c6474 7cc850 4a9a38 93552c 4a2514 b97a44 45200f 7a4424',
+    r: '/////(22.)A/(21.)ABA/(20.)ABCA/(20.)ABDCA/(20.)BEDDC/(20.)BEDDC/(19.)AEBEDFA/(18.)ABEEFDFA/(18.)AGEEDFFCA/(17.)AB(3E)DDFFCA/(18.)ABEEDDFHA/(18.)ABCBDDFFCA/(17.)ABEFEDDFCA/(18.)ABEEBEFCA/(17.)AB(3E)DFCCA/(17.)AIIEEDDFFCA/(18.)ABIIJJFCA/(18.)ABEEDD(3J)A/(17.)AIIEEDDFCAA/(15.)AABEEIIJJ(3F)DAA/(14.)AB(4E)(3D)F(3J)FFDA/(13.)ABGHEII(3F)CC(5F)DA/(13.)AEHDDFFIIJJ(3C)(4F)A/(13.)AEDDF(3A)DFC(3J)C(3F)A/(13.)AEDFA..KKLMM(3A)CFFA/(13.)ADFA(3.)K(3M)L(3.)ACFA/(20.)KKLMM/(20.)MKMLM/(20.)K(3M)L/(20.)KKLMM/(20.)K(3M)L/(20.)MKMLM/(20.)AEEFA/(20.)BEDFD/(20.)ED(3F)/(20.)AFFCA/(21.)(3A)/////' },
+  { px: 22.5, py: 34, w: 45, h: 49, p: '1a1c2c ffffff 94a9bf cddbe6 5f748f ff9a8a e43b44 8a1a36 3b4a63 5c94c8 1f3a5e 35618f',
+    r: '///(22.)A/(21.)ABA/(21.)BCC/(21.)BCC/(20.)ADCEA/(20.)ADCEA/(19.)ABDCECA/(19.)ABDCECA/(19.)ABDECCA/(19.)ABDECCA/(19.)ABDECCA/(19.)ABDECCA/(19.)ABDECCA/(19.)ABDECCA/(19.)ABDECCA/(19.)ABDECCA/(19.)ABDECCA/(19.)ABDECCA/(19.)ABDCECA/(19.)ABDCECA/(19.)ABDCECA/(17.)(3A)BDCEC(3A)/(15.)AAB(5D)(4E)CAA/(14.)AB(4D)CFF(6E)CA/(13.)ABDD(4C)BGG(6E)CA/(12.)ABDCCEEAAEHHAAII(3E)CA/(12.)ABDCEAA..EEI..AAIEECA/(11.)ABDCEA(4.)CEI(4.)AIEECA/(11.)ABDCEA(3.)AJKLA(3.)AIEECA/(11.)ABDDCA(3.)A(3L)A(3.)A(3E)CA/(12.)AEEA(4.)AJKLA(4.)AIIA/(20.)AJLKA/(20.)A(3L)A/(20.)AJLKA/(20.)ADEEA/(20.)A(3L)A/(21.)BDC/(20.)ADCEA/(20.)ACIEA/(20.)AECIA/(21.)EEI/(21.)(3A)////' },
+  { px: 23.5, py: 36, w: 47, h: 52, p: '1a1c2c ffffff a8b9da dfe9f8 6f82b0 8fd4ff 3b82f0 44527e 1c3f9c 5c8ce0 1d3478 2f58b0',
+    r: '//(23.)A/(22.)ABA/(22.)ABA/(21.)ABCCA/(21.)ABCCA/(21.)ABCCA/(20.)ABDCECA(4.)B/(20.)ABDCECA/(20.)ABDCECA/(13.)F(5.)ABDDCEECA/(12.)FBF(4.)ABDD(3E)CA/(19.)ABDD(3E)CA/(19.)ABDDFEECA/(19.)ABDD(3E)CA/(19.)ABDDFEECA/(19.)ABDDFEECA/(20.)ABDEECA/(20.)ABDFECA/(20.)ABDEECA/(20.)ABDFECA/(20.)ABDFECA/(20.)ABDEECA/(20.)ABDFECA/(20.)ABDCECA/(16.)(5A)BDCEC(5A)/(15.)A(6B)DBE(6D)A/(14.)AB(6D)BFF(6C)DA/(13.)ABDDCCDCB(3F)GECEECCDA/(13.)ABCCBCCBAFGGADEEDEEDA/(12.)A(3C)BCDBAACGHAADCED(3E)A/(12.)ABCDBCDA.ACIHA.ACEDCEDA/(11.)ABCDBCDA.AJJKLLA.ACEDCEDA/(11.)ABCDBAA..AJ(3L)KA..AADCEDA/(11.)ACDA(5.)AJJKLLA(5.)ACEA/(12.)A(7.)ALJLKLA(7.)A/(20.)AJ(3L)KA/(20.)ALJLKLA/(20.)ADD(3E)A/(20.)AJ(3L)KA/(21.)ABDCA/(20.)ADBFEEA/(21.)AFGEA/(21.)ACCHA/(22.)AEA/(23.)A/////' },
+  { px: 23.5, py: 39, w: 47, h: 56, p: '1a1c2c fffbe0 ffc93c ffe88a e08a1e ffd23f ffffff a0521a ff9a8a e43b44 fff4b0 8a1a36 f0a01e b8621b 6e3318 d8486a 5c1230 9a2448',
+    r: '//(23.)A/(22.)ABA/(21.)ABCCA/(20.)ABDCECA/(19.)ABDDCEECA/(18.)AB(3D)C(3E)CA/(17.)AB(4D)C(4E)CA/(11.)F(5.)AB(4D)C(4E)CA/(10.)FGF(5.)AB(3D)C(3E)CA/(11.)F(7.)ABDEEHECA/(19.)ABDEDHECA/(19.)ABDEEHECA/(19.)ABDDECECA/(19.)ABDEEHECA/(19.)ABDDECECA/(19.)ABDEEHECA/(19.)ABDEDHECA/(19.)ABDEEHECA/(19.)ABDDECECA/(19.)ABDEEHECA/(19.)ABDEDHECA/(19.)ABDEEHECA/(19.)ABDDECECA/(19.)ABDEEHECA/(19.)ABDEDHECA/(19.)ABDEEHECA/(19.)ABDDECECA/(19.)ABDGIIECA/(19.)ABGIIJJCA/(16.)(5A)II(3J)(5A)/(15.)A(5K)I(3J)L(5F)A/(14.)AKMMN(3M)JLL(3N)ONNFA/(13.)AKMMNANN(3M)NNOOAONNFA/(13.)AMMNA.AAPPQRRAA.AONNA/(12.)AKMNA(3.)AP(3R)QA(3.)AONFA/(12.)AJM(3A)..ARPRQRA..(3A)NLA/(12.)AMMAAMA.AFF(3N)A.ANAANNA/(13.)ANFNA..APPQRRA..AOMOA/(14.)(3A)(3.)AP(3R)QA(3.)(3A)/(20.)ARPRQRA/(20.)AFF(3N)A/(20.)AP(3R)QA/(21.)AKFFA/(20.)AKFFNFA/(20.)AFFJNNA/(21.)AMNNA/(21.)ACMHA/(22.)AOA/(23.)A/////' },
+  { px: 23.5, py: 44, w: 47, h: 61, p: '1a1c2c ffffff 54d4ea a8f8f8 2590c4 7ff7ff 155a90 a8ffe0 2fd8a8 0f806c 4cb0dc 143c66 24689c',
+    r: '//(23.)A/(22.)ABA/(21.)ABCCA/(21.)ABCCA/(14.)B(5.)ABDCECA/(20.)ABDCECA/(19.)ABDDCEECA(6.)F/(19.)ABDDCEECA(5.)FBF/(18.)AB(3D)C(3E)CA(5.)F/(18.)ABDDGBGEECA/(18.)ABDDBGBEECA/(12.)F(5.)ABDDGBBEECA/(18.)ABDD(3G)EECA(7.)B/(18.)ABDDBGBEECA/(19.)ABDGBGECA/(19.)ABDBGBECA/(19.)ABD(3G)ECA/(19.)ABDGBBECA/(20.)A(3B)GCA/(20.)AB(3G)CA/(20.)ABDCECA/(20.)ABDCECA/(20.)ABDCECA/(20.)ABDCECA/(19.)ABDDAEECA/(19.)ABDA.AECA/(18.)AB(3D)A(3E)CA/(18.)AB(3D)C(3E)CA/(17.)AB(4D)C(4E)CA/(17.)AB(4D)B(4E)CA/(17.)(5A)BHH(5A)/(15.)AA(5B)HHII(4D)AA/(14.)ABB(5C)HII(5E)DDA/(13.)AB(3C)(4E)CJE(4G)(3E)DA/(12.)AB(3C)E(4A)EEG(4A)G(3E)DA/(12.)A(3C)EA..AKKLMMA..AG(3E)A/(12.)A(3C)A(3.)AK(3M)LA(3.)A(3E)A/(11.)ABCCEA(3.)AMKMLMA(3.)AGEEDA/(11.)A(3C)A(4.)AKKLMMA(4.)A(3E)A/(11.)ACCEA(4.)ADD(3E)A(4.)AGEEA/(11.)AECA(5.)AMKMLMA(5.)AEGA/(12.)ACBA(4.)AKKLMMA(4.)ADEA/(12.)AECA(4.)AK(3M)LA(4.)AEGA/(13.)AEA(4.)AMKMLMA(4.)AGA/(14.)A(5.)ADD(3E)A(5.)A/(20.)AK(3M)LA/(20.)AMKMLMA/(21.)ACDGA/(21.)ABCCA/(20.)ABDCECA/(20.)ADCHEEA/(21.)ADCEA/(22.)AEA/(23.)A/////' },
+];
 const SWORD_W = 47, SWORD_H = 64, SWORD_PX = 23.5, SWORD_PY = 47;   // 크기와 손잡이(잡는 곳)
 const _swordCv = new Map(), _swordIcon = new Map();
 const _swCH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -39,10 +54,10 @@ function hueShift(hex, deg, sat) {   // 무한의 무기: 강화 단계마다 �
   return `hsl(${h.toFixed(0)} ${(s * 100).toFixed(0)}% ${(l * 100).toFixed(0)}%)`;
 }
 const SWORD_INF_HUE = [[0, 1], [-45, 1.1], [60, 1.2], [140, 1.3]];
-function swordSprite(i, stage = 0) {
-  const key = i + ':' + stage; if (_swordCv.has(key)) return _swordCv.get(key);
-  const a = SWORD_ART[i], pal = a.p.split(' ').map(h => (stage && h !== '1a1c2c' ? hueShift(h, ...SWORD_INF_HUE[stage]) : '#' + h));
-  const cv = document.createElement('canvas'); cv.width = SWORD_W; cv.height = SWORD_H;
+function swordSprite(i, stage = 0, held = false) {
+  const key = i + ':' + stage + (held ? 'h' : ''); if (_swordCv.has(key)) return _swordCv.get(key);
+  const a = held ? SWORD_HELD[i] : SWORD_ART[i], pal = a.p.split(' ').map(h => (stage && h !== '1a1c2c' ? hueShift(h, ...SWORD_INF_HUE[stage]) : '#' + h));
+  const cv = document.createElement('canvas'); cv.width = a.w || SWORD_W; cv.height = a.h || SWORD_H;
   const g = cv.getContext('2d');
   a.r.split('/').forEach((row, y) => {
     let x = 0;
@@ -51,7 +66,7 @@ function swordSprite(i, stage = 0) {
   _swordCv.set(key, cv); return cv;
 }
 const swordArtOf = it => (it.inf || it.tier >= INFINITE_TIER ? [10, infStage(it.lvl)] : [Math.max(0, it.tier | 0), 0]);
-function heldSword(it) { const [i, st] = swordArtOf(it); return { spr: swordSprite(i === 9 ? 11 : i, st), px: SWORD_PX, py: SWORD_PY, k: 1 }; }
+function heldSword(it) { const [i, st] = swordArtOf(it), h = SWORD_HELD[i]; if (h) return { spr: swordSprite(i, 0, true), px: h.px, py: h.py, k: 1 }; return { spr: swordSprite(i === 9 ? 11 : i, st), px: SWORD_PX, py: SWORD_PY, k: 1 }; }
 function swordIcon(it) {   // 가방 아이콘: 오른쪽 위로 비스듬히 (크게 키워 돌린 뒤 다시 찍어서 도트가 또렷해요)
   const [i, st] = swordArtOf(it), key = i + ':' + st; if (_swordIcon.has(key)) return _swordIcon.get(key);
   const K = 6, src = swordSprite(i, st), big = document.createElement('canvas'); big.width = big.height = 64 * K;

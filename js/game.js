@@ -528,7 +528,8 @@ function hopOk(a, b) {   // a: 지금 발판(null = 땅), b: 다음 발판
   const top = a ? a.y : GROUND;
   if (top - b.y > HOP_RISE) return false;
   if (!a) return true;
-  return Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)) <= HOP_GAP;
+  const air = (255 + Math.sqrt(Math.max(0, 255 * 255 - 2 * GRAV * (top - b.y)))) / GRAV;   // 높을수록 멀리 못 건너요
+  return Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)) <= Math.min(HOP_GAP, air * 95 * AUTO_MOVE * 0.85);
 }
 function autoNextHop(goal) {   // 목표 발판에서 거꾸로 찾아서, 지금 자리에서 밟을 다음 발판을 돌려줘요
   const from = hero.plat || null, plats = level.plats.filter(p => !p.mv && !p.gone);
@@ -576,6 +577,10 @@ function autoControl(dt) {
   const m = (able.length ? able : alive).sort((a, b) => Math.abs(a.x + a.w / 2 - hx) - Math.abs(b.x + b.w / 2 - hx))[0];
   if (m && m === hero.autoTgt && m.hp === hero.autoTgtHp) { hero.autoTgtT += dt; if (hero.autoTgtT > 8 && !m.boss) { m.skipT = T + 8; hero.autoTgtT = 0; } }
   else { hero.autoTgt = m; hero.autoTgtHp = m && m.hp; hero.autoTgtT = 0; }
+  // v0.41: 그래도 25초 동안 아무것도 못 때리면 그 몬스터 곁으로 옮겨 줘요 (자동 사냥이 멈추지 않게)
+  const left = alive.reduce((a, x) => a + x.hp, 0);
+  if (m && scene === 'field' && left === hero.autoLeft) { hero.autoIdle = (hero.autoIdle || 0) + dt; if (hero.autoIdle > 25) { hero.autoIdle = 0; hero.x = clamp(m.x + m.w / 2 - 7, 0, level.w - 20); hero.y = Math.min(GROUND, m.y + m.h) - hero.h - 2; hero.vy = 0; hero.plat = null; hero.autoHop = null; m.skipT = 0; } }
+  else { hero.autoLeft = left; hero.autoIdle = 0; }
   let tx = null, ty = hero.y, goal = null;
   if (m) { tx = m.x + m.w / 2; ty = m.y; if (!m.ty.fly && m.plat) goal = m.plat; }
   else {
@@ -589,7 +594,7 @@ function autoControl(dt) {
   if (tx == null) return c;
   const dx = tx - hx;
   if (goal && goal !== hero.plat && !goal.mv && !(hero.y + hero.h <= goal.y + 2 && Math.abs(dx) < 40) && autoClimb(c, goal)) {
-    if (m && Math.abs(dx) < w.range && Math.abs(m.y + m.h / 2 - hero.y - 12) < 16) { hero.face = Math.sign(dx) || hero.face; c.attack = true; }
+    if (m && hero.onGround && Math.abs(dx) < w.range && Math.abs(m.y + m.h / 2 - hero.y - 12) < 16) { hero.face = Math.sign(dx) || hero.face; c.attack = true; }
     return c;
   }
   let reach = m ? Math.max(14, w.range - 6) : 3;
@@ -4221,6 +4226,9 @@ function renderSettings() {
   $('settings-body').innerHTML = `
     <section><div class="set-row"><button class="small" id="btn-look">외형 바꾸기</button><button class="small" id="btn-review">⭐ 평가하기</button><button class="ghost small" id="btn-changelog2">업데이트 내역</button><button class="ghost small" id="btn-tut-again">튜토리얼 다시 보기</button></div>
       <div class="set-row"><button class="ghost small" id="btn-story-intro">시작 스토리 다시 보기</button><button class="ghost small" id="btn-story-end" ${S.trueEnding ? '' : 'disabled title="100스테이지를 깨면 볼 수 있어요"'}>엔딩 다시 보기${S.trueEnding ? '' : ' 🔒'}</button></div></section>
+    <section><h4>🎨 그래픽 팩</h4>
+      <div class="set-row"><button class="small ${isRetro() ? 'ghost' : ''}" data-tex="new">뉴 (새 그래픽)</button><button class="small ${isRetro() ? '' : 'ghost'}" data-tex="retro">레트로 (옛날 그래픽)</button></div>
+      <p class="tip">검과 배경 그림이 바뀌어요. 능력치는 똑같고, 이 기기에만 저장돼요.</p></section>
     <section><h4>🎁 쿠폰 코드</h4>
       <div class="set-row"><input type="text" id="redeem-code" placeholder="코드 입력" maxlength="24" autocomplete="off" style="flex:1"><button class="small" id="btn-redeem">입력</button></div>
       <p class="hint">광고·공지의 코드를 입력하면 보상을 받아요 (코드당 1회).</p></section>
@@ -5207,6 +5215,7 @@ $('settings-body').addEventListener('input', e => {
 $('settings-body').addEventListener('click', e => {
   if (e.target.dataset.gfxfps) { gfx.fps = +e.target.dataset.gfxfps; gfx.asked = true; saveGfx(); renderSettings(); return; }
   if (e.target.dataset.fxlvl) { S.fx.lvl = +e.target.dataset.fxlvl; saveState(); renderSettings(); return; }
+  if (e.target.dataset.tex) { setTexPack(e.target.dataset.tex); renderSettings(); toast(isRetro() ? '레트로 그래픽으로 바꿨어요' : '새 그래픽으로 바꿨어요', '#ffe14d'); return; }
   if (e.target.dataset.fxsize) { S.fx.size = +e.target.dataset.fxsize; saveState(); renderSettings(); return; }
   if (e.target.dataset.farmset) { S.farm = +e.target.dataset.farmset; saveState(); renderSettings(); uiDirty = true; return; }
   if (e.target.id === 'btn-story-intro') { closeSettings(); Story.play('intro', markStorySeen); return; }

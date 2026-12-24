@@ -99,12 +99,14 @@ function getBgLayers(ri, W, H, GROUND) {
 }
 const _bgFlat = new Map();
 function getBackground(ri, W, H, GROUND) {   // 스토리 장면용: 한 장으로 합친 것
+  if (isRetro()) return retroBackground(ri, W, H, GROUND);
   const key = ri + ':' + W; if (_bgFlat.has(key)) return _bgFlat.get(key);
   const L = getBgLayers(ri, W, H, GROUND), cv = mkCanvas(W, H), g = cv.getContext('2d');
   for (const k of ['sky', 'cloud', 'far', 'near', 'ground']) if (L[k]) g.drawImage(L[k], 0, 0);
   _bgFlat.set(key, cv); return cv;
 }
 function drawBackground(ctx, ri, cam, W, H, GROUND, T, still) {
+  if (isRetro()) { retroDrawBackground(ctx, ri, cam, W, H, GROUND); return; }
   const L = getBgLayers(ri, W, H, GROUND);
   const tile = (cv, off) => { const o = -(((Math.round(off) % W) + W) % W); ctx.drawImage(cv, o, 0); if (o) ctx.drawImage(cv, o + W, 0); };
   ctx.drawImage(L.sky, 0, 0);
@@ -113,6 +115,7 @@ function drawBackground(ctx, ri, cam, W, H, GROUND, T, still) {
 }
 let _townSky = null;
 function getTownSky(W, H, GROUND) {
+  if (isRetro()) return retroTownSky(W, H, GROUND);
   if (_townSky) return _townSky;
   const cv = mkCanvas(W, H), g = cv.getContext('2d');
   ditherSky(g, W, GROUND, ['#f79a86', '#ffc08e', '#ffe0ac', '#fff0c8']);
