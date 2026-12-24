@@ -3656,6 +3656,7 @@ function drawObjective() {
 }
 function drawHUD() {
   if (scene === 'title') return;
+  if (!isRetro()) { drawHUDHD(); return; }
   drawNameLine();
   drawObjective();
   // v0.22: 막대 옆에 HP / ST / EXP 글자
@@ -4184,6 +4185,7 @@ function renderSettings() {
       <div class="set-row"><button class="ghost small" id="btn-story-intro">시작 스토리 다시 보기</button><button class="ghost small" id="btn-story-end" ${S.trueEnding ? '' : 'disabled title="100스테이지를 깨면 볼 수 있어요"'}>엔딩 다시 보기${S.trueEnding ? '' : ' 🔒'}</button></div></section>
     <section><h4>🎨 그래픽 팩</h4>
       <div class="set-row"><button class="small ${isRetro() ? 'ghost' : ''}" data-tex="new">뉴 (새 그래픽)</button><button class="small ${isRetro() ? '' : 'ghost'}" data-tex="retro">레트로 (옛날 그래픽)</button></div>
+      <div class="set-row"><button class="small ${ostNew() ? '' : 'ghost'}" data-ost="new">새 배경음악</button><button class="small ${ostNew() ? 'ghost' : ''}" data-ost="old">옛날 배경음악</button></div>
       <p class="tip">캐릭터·장비·마을·스킬·배경 그림이 모두 바뀌어요. 능력치는 똑같고, 이 기기에만 저장돼요.</p></section>
     <section><h4>🎁 쿠폰 코드</h4>
       <div class="set-row"><input type="text" id="redeem-code" placeholder="코드 입력" maxlength="24" autocomplete="off" style="flex:1"><button class="small" id="btn-redeem">입력</button></div>
@@ -4305,6 +4307,7 @@ function setHTML(el, h) { if (el && el._h !== h) { el._h = h; el.innerHTML = h; 
 function setTxt(el, t) { t = '' + t; if (el && el._t !== t) { el._t = t; el.textContent = t; } }
 function setH(el, v) { v = Math.round(v) + '%'; if (el && el._hv !== v) { el._hv = v; el.style.height = v; } }
 function renderSkillbar() {
+  applyUi32();
   const it = S.eq.weapon;
   const spOk = it && it.rarity >= SPECIAL_MIN_RARITY;
   const sp = SPECIALS[(it && it.wtype) || 'sword'];
@@ -4312,13 +4315,13 @@ function renderSkillbar() {
     const locked = S.maxStage < sk.unlock && !devOn('skills') && !duelSkillMode();
     const lv = skillLv(sk.key);
     return `<button class="skill-btn ${locked ? 'locked' : ''} ${lv ? 'evo' + lv : ''}" data-skill="${i}" title="${skillName(sk)}: ${skillDesc(sk)}">
-      <span class="sk-key">${sk.hot}</span><span class="sk-name">${skillName(sk)}</span>
+      ${skIc(skKey(sk.key))}<span class="sk-key">${sk.hot}</span><span class="sk-name">${skillName(sk)}</span>
       ${locked ? `<span class="sk-lock">${sk.unlock}스테이지</span>` : ''}<span class="sk-cd" id="cd-${sk.key}"></span></button>`;
   }).join('') +
   `<button class="skill-btn special ${spOk ? 'r' + it.rarity : 'locked'}" data-special="1" title="${spOk ? sp.name + ': ' + sp.desc : '영웅 이상 무기 전용'}">
-      <span class="sk-key">5</span><span class="sk-name">${spOk ? sp.name : '전용 스킬'}</span>${spOk ? '' : '<span class="sk-lock">영웅 무기</span>'}<span class="sk-cd" id="cd-special"></span></button>` +
-  (ultReady() ? `<button class="skill-btn ult" data-ult="1" title="성광석 필살기 (6 / R)"><span class="sk-key">6</span><span class="sk-name">${(S.eq.weapon.tier >= INFINITE_TIER ? INF_ULT_NAMES : S.eq.weapon.tier >= DIVINE_TIER ? DIVINE_ULT_NAMES : ULT_NAMES)[S.eq.weapon.wtype]}</span><span class="ult-fill" id="ult-fill"></span></button>` : '') +
-  `<button class="skill-btn potion" data-potion="1" title="체력 물약 · ${POTION_CD}초마다"><span class="sk-key">${K('potion')[0] || 'Q'}</span><span class="sk-name">회복 물약 ${S.items.potion}</span><span class="sk-cd" id="cd-potion"></span></button>`);
+      ${skIc(((it && it.wtype) || 'sword') + '_sp')}<span class="sk-key">5</span><span class="sk-name">${spOk ? sp.name : '전용 스킬'}</span>${spOk ? '' : '<span class="sk-lock">영웅 무기</span>'}<span class="sk-cd" id="cd-special"></span></button>` +
+  (ultReady() ? `<button class="skill-btn ult" data-ult="1" title="성광석 필살기 (6 / R)">${skIc('ult')}<span class="sk-key">6</span><span class="sk-name">${(S.eq.weapon.tier >= INFINITE_TIER ? INF_ULT_NAMES : S.eq.weapon.tier >= DIVINE_TIER ? DIVINE_ULT_NAMES : ULT_NAMES)[S.eq.weapon.wtype]}</span><span class="ult-fill" id="ult-fill"></span></button>` : '') +
+  `<button class="skill-btn potion" data-potion="1" title="체력 물약 · ${POTION_CD}초마다">${skIc('potion')}${isRetro() ? '' : `<span class="sk-num">${S.items.potion}</span>`}<span class="sk-key">${K('potion')[0] || 'Q'}</span><span class="sk-name">회복 물약 ${S.items.potion}</span><span class="sk-cd" id="cd-potion"></span></button>`);
 
   const sc = $('scene-ctrl');
   if (scene === 'town') {
@@ -4660,10 +4663,10 @@ function doEnchant(k) {
 function openDrawer() {
   if (typeof DUEL !== 'undefined' && DUEL.on) { toast('결투 중에는 가방을 열 수 없어요', '#ffcd75'); sfx.error(); return; }
   if (TR) { toast('차원의 탑에서는 가방을 열 수 없어요 · 기본 장비로만 싸워요', '#3ff0e0'); sfx.error(); return; }
-  $('drawer').classList.add('open');
+  $('drawer').classList.add('open'); document.body.classList.add('drawer-open');
   if (uiStale || uiDirty) { uiStale = false; uiDirty = false; uiLastT = performance.now(); renderUI(); }
 }
-function closeDrawer() { $('drawer').classList.remove('open'); canvas.focus(); }
+function closeDrawer() { $('drawer').classList.remove('open'); document.body.classList.remove('drawer-open'); canvas.focus(); }
 function toggleDrawer() { $('drawer').classList.contains('open') ? closeDrawer() : openDrawer(); }
 function toggleFullscreen() {
   try {
@@ -5180,7 +5183,8 @@ $('settings-body').addEventListener('input', e => {
 $('settings-body').addEventListener('click', e => {
   if (e.target.dataset.gfxfps) { gfx.fps = +e.target.dataset.gfxfps; gfx.asked = true; saveGfx(); renderSettings(); return; }
   if (e.target.dataset.fxlvl) { S.fx.lvl = +e.target.dataset.fxlvl; saveState(); renderSettings(); return; }
-  if (e.target.dataset.tex) { setTexPack(e.target.dataset.tex); renderSettings(); toast(isRetro() ? '레트로 그래픽으로 바꿨어요' : '새 그래픽으로 바꿨어요', '#ffe14d'); return; }
+  if (e.target.dataset.ost) { try { localStorage.setItem('prpg-ost', e.target.dataset.ost); } catch (x) { /* 무시 */ } if (typeof OST !== 'undefined') OST.stop(); renderSettings(); toast(ostNew() ? '새 배경음악으로 바꿨어요' : '옛날 배경음악으로 바꿨어요', '#ffe14d'); return; }
+  if (e.target.dataset.tex) { setTexPack(e.target.dataset.tex); applyUi32(); renderSkillbar(); renderSettings(); toast(isRetro() ? '레트로 그래픽으로 바꿨어요' : '새 그래픽으로 바꿨어요', '#ffe14d'); return; }
   if (e.target.dataset.fxsize) { S.fx.size = +e.target.dataset.fxsize; saveState(); renderSettings(); return; }
   if (e.target.dataset.farmset) { S.farm = +e.target.dataset.farmset; saveState(); renderSettings(); uiDirty = true; return; }
   if (e.target.id === 'btn-story-intro') { closeSettings(); Story.play('intro', markStorySeen); return; }
@@ -6142,7 +6146,7 @@ function updateTouchSkills() {
     else if (a === 'ult') { show = !!(S.eq.weapon && S.eq.weapon.tier >= AWAKEN_TIER); tg(b, 'ready', hero.ult >= ULT_MAX); setTxt(i, Math.floor((hero.ult || 0) / ULT_MAX * 100) + '%'); tg(b, 'hidden-btn', !show); continue; }
     tg(b, 'hidden-btn', !show);
     tg(b, 'lock', lock);
-    setTxt(i, lock ? '🔒' : cd > 0 ? Math.ceil(cd) : '');
+    setTxt(i, lock ? (isRetro() ? '🔒' : '') : cd > 0 ? Math.ceil(cd) : ''); tg(b, 'cool', cd > 0);
   }
 }
 function updateTouchUi() {
@@ -6154,6 +6158,7 @@ function updateTouchUi() {
 }
 
 // ===================== 메인 루프 =====================
+applyUi32();
 $('version').textContent = VERSION;
 $('title-version').textContent = VERSION;
 let last = performance.now();
