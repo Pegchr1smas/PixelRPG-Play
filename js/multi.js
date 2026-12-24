@@ -25,7 +25,7 @@ Multi = (() => {
   const chatSubs = [];  // v0.27.2: chat.js가 듣는 채팅
 
   const ROOM_RE = /^[a-z0-9][a-z0-9_.-]{0,40}$/;
-  const place = () => (typeof DUEL !== 'undefined' && DUEL && DUEL.on ? 'duel:' + DUEL.id : world.trial || TR ? 'solo:' + (me || 'x') : scene === 'town' ? 'town' : inCombat() ? scene + ':' + S.stage + (isHard() ? 'h' : '') : 'none');
+  const place = () => (typeof DUEL !== 'undefined' && DUEL && DUEL.on ? 'duel:' + DUEL.id : world.trial || TR || world.rush || (level && (level.vault || level.rough)) ? 'solo:' + (me || 'x') : scene === 'town' ? 'town' : inCombat() ? scene + ':' + S.stage + (isHard() ? 'h' : '') : 'none');
   const active = () => !!R && status === 'on';
 
   function others() {

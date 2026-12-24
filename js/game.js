@@ -600,7 +600,12 @@ function autoControl(dt) {
   if (m && scene === 'field' && left === hero.autoLeft) { hero.autoIdle = (hero.autoIdle || 0) + dt; if (hero.autoIdle > 25) { hero.autoIdle = 0; { let gx = clamp(m.x + m.w / 2, 20, level.w - 20); for (let k = 0; k < 12 && !m.plat && !solidGroundAt(gx); k++) gx = clamp(m.x + m.w / 2 + (k % 2 ? -1 : 1) * (k + 1) * 8, 20, level.w - 20); hero.x = gx - 7; } hero.y = Math.min(GROUND, m.y + m.h) - hero.h - 2; hero.vy = 0; hero.plat = null; hero.autoHop = null; m.skipT = 0; } }
   else { hero.autoLeft = left; hero.autoIdle = 0; }
   let tx = null, ty = hero.y, goal = null;
-  if (m) { tx = m.x + m.w / 2; ty = m.y; if (!m.ty.fly && m.plat) goal = m.plat; }
+  const cg = !m && level.cage && !level.cage.broken ? level.cage : null;   // v0.49.2: 몬스터를 다 잡으면 갇힌 사람부터 구해요
+  if (cg) {
+    tx = cg.x + cg.w / 2; const cd = tx - hx;
+    if (Math.abs(cd) <= (w.style === 'shoot' ? 40 : 20)) { hero.face = Math.sign(cd) || 1; c.attack = true; return c; }
+  }
+  else if (m) { tx = m.x + m.w / 2; ty = m.y; if (!m.ty.fly && m.plat) goal = m.plat; }
   else {
     const d = world.drops.filter(x => x.onGround && !(x.skipT > 6)).sort((a, b) => Math.abs(a.x - hx) - Math.abs(b.x - hx))[0];
     if (d) { d.skipT = (d.skipT || 0) + (Math.abs(d.x + 8 - hx) < 60 ? dt : 0); tx = d.x + 8; ty = d.y; goal = level.plats.find(p => !p.mv && d.x + 8 > p.x - 8 && d.x + 8 < p.x + p.w + 8 && Math.abs(d.y + (d.h || 12) - p.y) < 8); }
@@ -1054,8 +1059,9 @@ function enterField(stage) {
   level = genLevel(S.stage);
   resetWorld();
   hero.x = 20; hero.y = GROUND - hero.h; hero.safeX = 20;
-  if (S.stage === RESCUE_STAGE && !S.enchanterFreed) placeCage('enchant');
-  if (S.stage === ALLY_STAGE && !S.paladinFreed) placeCage('paladin');
+  // v0.49.2: 마법부여사·성기사도 놓치면 다음 스테이지에 다시 나와요
+  if (!EN.on && S.stage >= RESCUE_STAGE && !S.enchanterFreed) placeCage('enchant');
+  else if (!EN.on && S.stage >= ALLY_STAGE && !S.paladinFreed) placeCage('paladin');
   // v0.39 온보딩: 핵심 NPC는 해당 스테이지부터 구출할 때까지 계속 갇혀 나와요 (놓쳐도 다음 층에)
   if (!level.cage) {
     const ob = [['smith', 'smithFreed', SMITH_STAGE], ['trainer', 'trainerFreed', TRAINER_STAGE], ['museum', 'museumFreed', MUSEUM_STAGE]]
