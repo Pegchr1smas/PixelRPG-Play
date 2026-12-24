@@ -121,7 +121,7 @@ function gemShopHTML() {
   return `<div class="gem-shop">
     <h4>💎 젬 상점 <small>보유 ${fmt(S.gems || 0)}젬 · 도전과제·출석·도감·무한 랭크·탑 기록으로 모아요</small></h4>
     ${GEM_SHOP.filter(it => !it.need || it.need()).map(it => { const lv = S.gemUp[it.key] || 0, done = (it.max && lv >= it.max) || (it.day && gemDaily(it.key) >= it.day);
-      return `<div class="shop-row"><div class="shop-icon img gem-ic">${{ pslot: '✦', auto: '⚙', bag: '▣', boost: '⇑', awk1: '◆', awk2: '◈' }[it.key]}</div><div class="shop-info"><b>${it.name}${it.max > 1 ? ` (${lv}/${it.max})` : ''}</b><div>${it.desc}${it.key === 'boost' && boostOn() ? ` · <b style="color:#73eff7">남은 시간 ${Math.ceil((S.boostUntil - Date.now()) / 3600000)}시간</b>` : ''}</div></div>
+      return `<div class="shop-row"><div class="shop-icon img gem-ic">${shopIconImg(it.key) || { pslot: '✦', auto: '⚙', bag: '▣', boost: '⇑', awk1: '◆', awk2: '◈' }[it.key]}</div><div class="shop-info"><b>${it.name}${it.max > 1 ? ` (${lv}/${it.max})` : ''}</b><div>${it.desc}${it.key === 'boost' && boostOn() ? ` · <b style="color:#73eff7">남은 시간 ${Math.ceil((S.boostUntil - Date.now()) / 3600000)}시간</b>` : ''}</div></div>
       <button class="small" data-gembuy="${it.key}" ${done || (S.gems || 0) < it.cost ? 'disabled' : ''}>${done ? '완료' : it.cost + '젬'}</button></div>`; }).join('')}
     <h4>👒 코스튬 상자 <small>외형만 바뀌어요 · 능력치 없음 · 모은 코스튬 ${owned}/${COSTUMES.length}</small></h4>
     <div class="gacha-rates">확률: ${COS_GRADES.map((g, i) => `<span style="color:${g.color}">${g.name} ${g.rate}% (하나당 ${per(i)}%)</span>`).join(' · ')}<br><small>이미 가진 코스튬이 나오면 코스튬 조각 (일반 ${COS_GRADES[0].dupe} · 희귀 ${COS_GRADES[1].dupe} · 전설 ${COS_GRADES[2].dupe})</small></div>

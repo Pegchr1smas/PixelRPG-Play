@@ -59,11 +59,22 @@ function npcHD(key) {
 // 마을·우리·스토리에서 같이 쓰는 NPC 그림
 function npcSpriteOf(s) { return (!isRetro() && s && npcHD(s.key)) || getSprite((s && s.spr) || 'npc', (s && s.ov) || {}); }
 
+// 구출이 늘 때마다 마을 사람이 하나씩 돌아와서 거리를 걸어 다녀요
+Object.assign(NPC_LOOK, { vil1: { hair: '#8a5a2a', skin: '#ffd8b8', eye: '#3a2a1a', top: '#5a9a6a', pants: '#5a4434', boots: '#3a2a22' }, vil2: { hair: '#e8b050', skin: '#ffe0c8', eye: '#2a6aa8', top: '#e87a8a', pants: '#a84a6a', boots: '#5a3430', f: 1, hs: 1 }, vil3: { hair: '#3a3040', skin: '#c88a5a', eye: '#2a1a10', top: '#d8a040', pants: '#3a4a6a', boots: '#2a2430' }, vil4: { hair: '#b84a3a', skin: '#ffd8c0', eye: '#3a7a3a', top: '#7a8ae0', pants: '#4a4a8a', boots: '#3a2a3a', f: 1, hs: 2 }, vil5: { hair: '#c8c8d0', skin: '#f0c8a0', eye: '#4a4a5a', top: '#8a6a9a', pants: '#4a3a4a', boots: '#2a2228' } });
+function drawVillagers(op, on, G) {
+  const n = ['smith', 'enchant', 'trainer', 'paladin', 'museum'].filter(k => op.includes(k)).length; ctx.save();
+  for (let i = 0; i < n; i++) { const a = 60 + i * 118, len = 90 + i * 9, sp = 9 + i * 1.7, per = len * 2 / sp + 8, t = (T + i * 13.7) % per, w = len / sp; let x, f, mv = true; if (t < w) { x = a + t * sp; f = 1; } else if (t < w + 4) { x = a + len; f = 1; mv = false; } else if (t < w * 2 + 4) { x = a + len - (t - w - 4) * sp; f = -1; } else { x = a; f = -1; mv = false; } if (!on(x)) continue; const im = npcHD('vil' + (i + 1)), b = mv ? Math.floor(T * 6 + i) % 2 : 0, k = 0.55; ctx.save(); ctx.translate(Math.round(x), G - 1 - b); if (f < 0) ctx.scale(-1, 1); ctx.imageSmoothingEnabled = true; ctx.drawImage(im, -HD_X * k, -(HD_Y + 30) * k, im.width * k, im.height * k); ctx.restore(); }
+  ctx.restore();
+}
+
 // ---------- 건물 ----------
 const _town32 = new Map();
-function town32(TW, H, G) {
-  if (_town32.has(TW)) return _town32.get(TW);
-  const cv = mkCanvas(TW, H), g = cv.getContext('2d'), R = mulberry32(4242), ink = '#241c2c';
+// v0.45: 구출하기 전 건물은 폐허예요. open = 문을 연 곳 이름들 (null이면 전부)
+const townOpen = () => { if (!S || !S.inv) return null; const o = townSpots().map(s => s.key); return o; };
+function town32(TW, H, G, open = null) {
+  const KEY = TW + ':' + (open ? ['smith', 'enchant', 'trainer', 'paladin', 'museum', 'arcane', 'tower'].map(k => (open.includes(k) ? 1 : 0)).join('') : 'all');
+  if (_town32.has(KEY)) return _town32.get(KEY);
+  const main = mkCanvas(TW, H), cv = main; let g = cv.getContext('2d'); const R = mulberry32(4242), ink = '#241c2c';
   const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const pal = c => ({ w: lit(c, 0.45), l: lit(c, 0.2), m: c, M: lit(c, -0.24), D: lit(c, -0.48) });
   const bricks = (x, y, w, h, c, bw = 8, bh = 4) => { const p = pal(c); box(x, y, w, h, p.M); for (let j = 0; j * bh < h; j++) for (let i = -1; i * bw < w; i++) { const bx = x + i * bw + (j % 2 ? bw / 2 : 0), a = Math.max(x, bx), b = Math.min(x + w, bx + bw - 1), hh = Math.min(bh - 1, h - j * bh); if (b <= a) continue; const t = R(); box(a, y + j * bh, b - a, hh, t < 0.16 ? p.l : t < 0.3 ? mixHex(p.m, p.M, 0.5) : p.m); box(a, y + j * bh, b - a, 1, t < 0.3 ? p.w : p.l); } box(x + w - 3, y, 3, h, mixHex(p.M, p.D, 0.4)); };
@@ -79,6 +90,27 @@ function town32(TW, H, G) {
   const bush = (x, w, h = 9) => { for (let i = 0; i < w; i++) { const t = Math.round(h * (0.6 + 0.4 * Math.sin((i + 0.5) / w * Math.PI)) - ((i * 7) % 3)); for (let j = 0; j < t; j++) box(x + i, G - j - 1, 1, 1, j === t - 1 ? '#8fd05a' : (i * 5 + j * 3) % 7 < 2 ? '#5aa83e' : j > t * 0.5 ? '#3f8a34' : '#2c6b2c'); } };
   const tree = (x, h) => { wood(x - 2, G - h * 0.55, 5, h * 0.55, '#6b4428'); for (const [ox, oy, r] of [[-8, 0.6, 10], [8, 0.58, 10], [0, 0.62, 12], [-5, 0.78, 10], [6, 0.76, 10], [0, 0.9, 9]]) { const cy = G - h * oy, cx = x + ox; for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (a * a + b * b < r * r - ((a * 3 + b * 5) & 3) * 3) { const v = (-a * 0.6 - b) / r; box(cx + a, cy + b, 1, 1, v > 0.55 ? '#a7dc62' : v > 0.05 ? ((a + b * 3) % 5 === 0 ? '#5aa83e' : '#6cbf48') : v > -0.5 ? '#3f8a34' : '#2a6630'); } } };
   const lights = [], smoke = [], lamps = [];
+  // 건물 하나를 따로 그린 뒤, 아직 닫혀 있으면 무너진 모습으로 바꿔서 얹어요
+  const build = (key, fn, x0, x1) => {
+    if (!open || open.includes(key)) { fn(); return; }
+    const nl = lights.length, ns = smoke.length, L = mkCanvas(TW, H), back = g; g = L.getContext('2d'); fn(); lights.length = nl; smoke.length = ns; g = back;
+    if (key === 'arcane') { emptyLot(); return; }
+    const lx = L.getContext('2d'), im = lx.getImageData(x0, 0, x1 - x0, H), D = im.data, w = x1 - x0, seed = x0 * 0.37; let top = H; for (let i = 3; i < D.length; i += 4) if (D[i]) { top = Math.floor(i / 4 / w); break; }
+    const hgt = G - top, h1 = i => _h1(Math.floor(i) + seed);
+    for (let x = 0; x < w; x++) { const cut = key === 'tower' ? 0 : top + hgt * (0.13 + 0.16 * h1(x / 9) + 0.05 * h1(x / 3 + 50)) + (Math.abs(x - w * 0.62) < 9 ? hgt * 0.2 : 0); for (let y = 0; y < H; y++) { const i = (y * w + x) * 4; if (!D[i + 3]) continue; if (y < cut) { D[i + 3] = 0; continue; } const r = D[i], q = D[i + 1], b = D[i + 2], l = r * 0.3 + q * 0.55 + b * 0.15, k = 0.62, dk = y < cut + 2 ? 0.45 : (h1((x >> 1) * 7 + (y >> 1) * 31) > 0.86 ? 0.68 : 0.86); D[i] = (l * k + r * (1 - k)) * dk; D[i + 1] = (l * k + q * (1 - k)) * dk; D[i + 2] = (l * k + b * (1 - k)) * dk + 8; } }
+    lx.clearRect(0, 0, TW, H); lx.putImageData(im, x0, 0); g.drawImage(L, 0, 0); ruin(key, x0, x1, top + hgt * 0.4);
+  };
+  const plank = (x1, y1, x2, y2) => { const n = Math.abs(x2 - x1); for (let i = 0; i <= n; i++) { const y = Math.round(y1 + (y2 - y1) * i / n); box(x1 + i, y - 1, 1, 6, ink); box(x1 + i, y, 1, 4, i % 9 === 4 ? '#7a5230' : '#a87a4a'); box(x1 + i, y, 1, 1, '#d0a06a'); } for (const q of [2, n - 2]) box(x1 + q, Math.round(y1 + (y2 - y1) * q / n) + 1, 1, 1, '#e0e4ec'); };
+  const web = (x, y, s) => { for (const a of [0.1, 0.55, 1, 1.45]) for (let r = 0; r < 15; r++) box(x + s * Math.cos(a) * r, y + Math.sin(a) * r, 1, 1, '#c8ccd8'); for (const r of [6, 10, 14]) for (let a = 0.1; a < 1.45; a += 0.07) if (Math.floor(a * 14) % 6) box(x + s * Math.cos(a) * r * (1 - 0.08 * Math.sin(a * 14)), y + Math.sin(a) * r, 1, 1, '#aab0c0'); };
+  const rubble = (x, n, c) => { for (let i = 0; i < n; i++) { const w = 4 + (i * 5) % 5, h = 3 + (i * 7) % 4, X = x + i * 5 - (i % 2) * 2; box(X, G - h, w, h, ink); box(X + 1, G - h + 1, w - 2, h - 1, c); box(X + 1, G - h + 1, w - 2, 1, lit(c, 0.3)); } };
+  const vines = (x, y, n) => { for (let j = 0; j < n; j++) { const X = x + Math.round(Math.sin(j * 0.5) * 1.6); box(X, y + j, 1, 1, '#3a7030'); if (j % 4 === 1) box(X - 2, y + j, 2, 2, '#5a9a40'); if (j % 4 === 3) box(X + 1, y + j, 2, 2, '#4a8638'); } };
+  const DOOR = { smith: [118, 158, 36], enchant: [213, 232, 24], trainer: [282, 304, 23], paladin: [349, 372, 26], museum: [424, 450, 32] };
+  function ruin(key, x0, x1, yt) {
+    if (key === 'tower') { const cx = 600; for (let y = -29; y < 28; y++) { const w = Math.floor(21 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.min(0, y) / 30, 2)))); for (let x = -w; x < w; x++) { const row = Math.floor((y + 40) / 7), bx = (x + 60 + (row % 2) * 6) % 12, k = (y + 42) % 7 === 0 || bx === 0; box(cx + x, G - 28 + y, 1, 1, k ? '#2c3444' : (y + 41) % 7 === 0 ? '#74809a' : _h1(row * 9 + Math.floor((x + 60 + (row % 2) * 6) / 12)) > 0.5 ? '#525e76' : '#5e6a84'); } }
+      for (const s of [-1, 1]) for (let i = 0; i < 40; i++) { const x = cx + s * (i - 20), y = G - 50 + i * 1.05; if (i % 4 < 3) { box(x - 1, y - 1, 3, 3, ink); box(x, y, 1, 2, i % 4 === 1 ? '#d8dce8' : '#98a2b8'); } } g.fillStyle = ink; disc(g, cx, G - 29, 8); g.fillStyle = '#8a7440'; disc(g, cx, G - 29, 7); g.fillStyle = '#c8a850'; disc(g, cx - 1, G - 30, 5); box(cx - 1, G - 32, 2, 3, ink); box(cx, G - 30, 1, 4, ink); vines(577, G - 52, 26); vines(624, G - 46, 20); rubble(570, 3, '#6a7488'); return; }
+    const d = DOOR[key]; plank(d[0] - 5, G - d[2] + 5, d[1] + 4, G - 9); plank(d[0] - 5, G - 10, d[1] + 4, G - d[2] + 6); if (d[1] - d[0] > 30) plank(d[0] - 6, G - 21, d[1] + 5, G - 20); web(x0 + 6, yt + 6, 1); web(x1 - 8, yt + 12, -1); vines(x0 + 5, yt + 14, Math.max(8, G - yt - 22)); vines(x1 - 9, yt + 22, Math.max(6, (G - yt) * 0.45)); rubble(x1 - 20, 4, { smith: '#6a7080', enchant: '#746a88', trainer: '#7a6450', paladin: '#a0a4b0', museum: '#a49c88' }[key]); rubble(x0 - 2, 2, '#76706c');
+  }
+  function emptyLot() { const cx = 516; for (const x of [-24, 24]) { wood(cx + x, G - 9, 2, 9, '#8a6a4a'); } for (let i = -24; i < 25; i++) box(cx + i, G - 7 + Math.round(3 * (1 - (i / 24) ** 2)), 1, 1, '#d8c8a0'); wood(cx - 1, G - 24, 3, 24); box(cx - 13, G - 27, 27, 11, ink); box(cx - 12, G - 26, 25, 9, '#a87a4a'); box(cx - 12, G - 26, 25, 1, '#d0a06a'); for (const [x, w] of [[-9, 7], [0, 4], [6, 4]]) box(cx + x, G - 23, w, 1, '#5a3a22'); box(cx - 8, G - 20, 15, 1, '#5a3a22'); for (let i = 0; i < 14; i++) box(cx - 30 + i * 4.4, G - 3 - (i % 3), 1, 4 + (i % 3), i % 2 ? '#5aa83e' : '#3f8a34'); }
 
   // 뒤쪽 낮은 돌담과 덤불 (깊이감)
   bricks(0, G - 13, TW, 13, '#a88a74', 11, 5); box(0, G - 15, TW, 2, '#d0b096'); for (let x = 6; x < TW; x += 46) bush(x + Math.floor(R() * 14), 16 + Math.floor(R() * 14), 17);
@@ -91,24 +123,38 @@ function town32(TW, H, G) {
   for (let i = 0; i < 70; i++) { const c = Math.floor(i / 7) % 2, sc = i % 7 > 0 && i % 7 < 6 ? 6 : 5; box(29 + i, G - 46, 1, 3, c ? '#c8d0e0' : '#a83040'); box(29 + i, G - 43, 1, 6, c ? '#ffffff' : '#e8504e'); box(29 + i, G - 37, 1, sc - 3, c ? '#d8e0ee' : '#c03a44'); } box(29, G - 47, 70, 1, ink);
   box(33, G - 30, 62, 17, '#4a2c22'); for (let i = 0; i < 9; i++) { const x = 36 + i * 6.4, c = ['#e43b44', '#41a6f6', '#5ad15a', '#ffd23f', '#b25df0'][i % 5]; if (x > 48 && x < 78) continue; box(x, G - 24, 4, 5, c); box(x, G - 24, 1, 4, lit(c, 0.5)); box(x + 1, G - 26, 2, 2, '#e8e0d0'); } box(33, G - 19, 62, 2, '#8a5a34'); wood(30, G - 16, 68, 4, '#a86c3c'); wood(32, G - 12, 64, 12, '#8a5630'); for (let i = 0; i < 64; i += 8) box(32 + i, G - 12, 1, 12, '#5a3620'); wood(29, G - 38, 3, 38); wood(97, G - 38, 3, 38); crate(100); crate(103, G - 11, 9);
   // 3) 대장간: 돌벽 + 화로
+  build('smith', () => {
   bricks(108, G - 58, 60, 58, '#7a8498', 9, 5); roof(138, G - 88, 46, 72, 28, '#4a5a80'); box(152, G - 104, 12, 24, ink); bricks(153, G - 103, 10, 22, '#6a6478', 5, 4); smoke.push([158, G - 106]); box(113, G - 40, 50, 40, ink); box(115, G - 38, 46, 38, '#2a2230'); box(113, G - 43, 50, 3, '#a8b2c4'); bricks(146, G - 24, 16, 24, '#5a4a50', 5, 4); box(149, G - 18, 10, 11, '#1a1016'); lights.push([154, G - 12, 26, 'forge']); wood(110, G - 61, 56, 3); sign(113, G - 56, '#3a4458', ['.....ww', '....wl.', '...wl..', 'y.wl...', '.yl....', 'b.y....'], { w: '#ffffff', l: '#a8b8cc', y: '#ffd23f', b: '#9a5a2a' });
   box(116, G - 32, 14, 1, '#6a4a34'); for (let i = 0; i < 4; i++) { box(118 + i * 3.4, G - 31, 1, 10 - i % 2 * 2, '#c8d4e4'); box(117 + i * 3.4, G - 31, 3, 1, '#ffd23f'); } box(118, G - 9, 14, 3, '#8a98b0'); box(116, G - 9, 5, 2, '#a8b8cc'); box(121, G - 6, 8, 2, '#5a6478'); box(119, G - 4, 12, 4, '#3a4458'); barrel(170); barrel(98 + 66);
+  }, 100, 182);
   // 4) 마법부여사의 탑집
+  build('enchant', () => {
   bricks(190, G - 62, 46, 62, '#8a78a8', 8, 5); wood(188, G - 63, 50, 3, '#4a3060'); roof(213, G - 106, 6, 60, 42, '#7a3cb0'); box(212, G - 116, 2, 9, '#ffd23f'); box(210, G - 114, 6, 2, '#ffd23f'); box(211, G - 116, 4, 6, '#ffe88a'); for (const [x, y] of [[204, 82], [219, 76], [211, 92], [226, 70]]) { box(x, G - y, 3, 1, '#ffe88a'); box(x + 1, G - y - 1, 1, 3, '#ffe88a'); }
   g.fillStyle = ink; disc(g, 213, G - 48, 9); g.fillStyle = '#b8f4ff'; disc(g, 213, G - 48, 7); g.fillStyle = '#7fd8f8'; disc(g, 214, G - 46, 5); box(213, G - 55, 1, 14, '#4a3060'); box(206, G - 48, 14, 1, '#4a3060'); lights.push([213, G - 48, 16, 'magic']); door(217, G - 24, 11, 24, '#5a3478'); win(195, G - 28, 9, 10, '#d8a0ff', '#4a3060');
   for (const [x, h, c] of [[186, 10, '#b25df0'], [190, 15, '#7ff7ff'], [194, 8, '#ff9ae8'], [234, 12, '#7ff7ff'], [238, 8, '#b25df0']]) { for (let j = 0; j < h; j++) { const w = Math.min(2, j >> 1); box(x - w, G - h + j, w, 1, lit(c, 0.4)); box(x, G - h + j, w + 1, 1, c); } }
+  }, 182, 244);
   // 5) 훈련장: 막사 + 무기 거치대 + 과녁
+  build('trainer', () => {
   wood(268, G - 46, 50, 46, '#9a6a40'); for (let j = 0; j < 46; j += 6) box(268, G - 46 + j, 50, 1, '#6b4224'); roof(293, G - 70, 36, 60, 22, '#5a7ab8'); for (const x of [272, 306]) { box(x, G - 44, 8, 22, '#c83a44'); box(x, G - 44, 2, 22, '#f0645a'); box(x + 1, G - 22, 2, 3, '#c83a44'); box(x + 5, G - 22, 2, 3, '#a02a34'); box(x + 2, G - 38, 4, 4, '#ffd23f'); } door(287, G - 23, 12, 23);
   for (const x of [262, 318]) { wood(x, G - 24, 3, 24); g.fillStyle = ink; disc(g, x + 1, G - 26, 9); g.fillStyle = '#f4f0e0'; disc(g, x + 1, G - 26, 8); g.fillStyle = '#d83a44'; disc(g, x + 1, G - 26, 6); g.fillStyle = '#f4f0e0'; disc(g, x + 1, G - 26, 4); g.fillStyle = '#d83a44'; disc(g, x + 1, G - 26, 2); }
+  }, 250, 330);
   // 6) 성기사의 흰 돌 전당
+  build('paladin', () => {
   bricks(332, G - 60, 56, 60, '#dfe4f0', 10, 5); roof(360, G - 92, 14, 68, 30, '#3a70c8'); box(356, G - 104, 9, 14, ink); box(357, G - 103, 7, 12, '#eef2fa'); g.fillStyle = '#ffd23f'; disc(g, 360, G - 97, 3); for (const x of [332, 384]) { box(x - 1, G - 60, 6, 60, '#f8faff'); box(x + 3, G - 60, 2, 60, '#a8b4d0'); box(x - 2, G - 62, 8, 3, '#ffffff'); }
   g.fillStyle = ink; disc(g, 360, G - 47, 9); ['#5ab8ff', '#ffd86b', '#ff7a9a', '#8ae88a'].forEach((c, i) => { g.fillStyle = c; const a = i * Math.PI / 2; for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) if (x * x + y * y < 52 && ((Math.atan2(y, x) + 6.28) % 6.28) >= a && ((Math.atan2(y, x) + 6.28) % 6.28) < a + Math.PI / 2) g.fillRect(360 + x, G - 47 + y, 1, 1); }); box(360, G - 54, 1, 15, ink); box(353, G - 47, 15, 1, ink); lights.push([360, G - 47, 16]); door(354, G - 26, 13, 26, '#8a98b8'); for (const x of [341, 374]) { box(x, G - 44, 8, 26, '#2f62c0'); box(x, G - 44, 2, 26, '#5a94f0'); box(x + 2, G - 36, 4, 6, '#ffd23f'); box(x + 1, G - 18, 6, 2, '#ffd23f'); }
+  }, 326, 392);
   // 7) 박물관
+  build('museum', () => {
   { const x = 394, w = 86, st = '#ece4d0'; bricks(x + 4, G - 56, w - 8, 56, '#d8ccb0', 12, 6); box(x + 8, G - 48, w - 16, 40, '#5a4a48'); door(x + 36, G - 34, 14, 26, '#7a4a2a'); win(x + 19, G - 36, 9, 14, '#ffe0a0', '#8a6a4a'); win(x + 58, G - 36, 9, 14, '#ffe0a0', '#8a6a4a'); for (let i = 0; i < 6; i++) { const cx = x + 7 + i * 13.4; if (i === 2 || i === 3) { if (i === 2) { pillar(cx - 1); } else pillar(cx + 1); } else pillar(cx); } function pillar(cx) { box(cx - 1, G - 54, 8, 3, '#fffaf0'); box(cx, G - 51, 6, 41, st); box(cx, G - 51, 2, 41, '#ffffff'); box(cx + 4, G - 51, 2, 41, '#b8ac94'); box(cx + 3, G - 51, 1, 41, '#d0c4ac'); box(cx - 1, G - 11, 8, 3, '#d8ccb4'); } box(x, G - 60, w, 5, '#fffaf0'); box(x, G - 56, w, 1, '#a89c84'); for (let j = 0; j < 20; j++) { box(x - 2 + j * 2.25, G - 61 - j, w + 4 - j * 4.5, 1, j < 1 ? '#c8bca4' : (j * 2.25 < 0 ? st : '#e0d6be')); box(x - 2 + j * 2.25, G - 61 - j, 3, 1, '#ffffff'); box(x + w - 1 - j * 2.25, G - 61 - j, 3, 1, '#b0a48c'); } g.fillStyle = '#b8621b'; disc(g, x + 43, G - 67, 6); g.fillStyle = '#ffd23f'; disc(g, x + 42, G - 68, 5); box(x + 40, G - 70, 5, 2, '#fff4b0'); box(x - 4, G - 8, w + 8, 3, '#fffaf0'); box(x - 4, G - 5, w + 8, 5, '#c8bca4'); box(x - 4, G - 3, w + 8, 1, '#a89c84'); }
+  }, 390, 484);
   // 8) 비전술사 천막
+  build('arcane', () => {
   { const cx = 516; for (let j = 0; j < 62; j++) { const w = 4 + Math.pow(j / 62, 1.25) * 58, x0 = Math.round(cx - w / 2); for (let i = 0; i < w; i++) { const k = Math.floor((i / w) * 7), c = k % 2 ? '#3b2a78' : '#5a3fb0', v = i / w; box(x0 + i, G - 66 + j, 1, 1, v < 0.18 ? lit(c, 0.2) : v > 0.75 ? lit(c, -0.3) : c); } } for (let i = 0; i < 64; i++) { box(cx - 32 + i, G - 5, 1, i % 6 < 3 ? 5 : 3, '#ffd23f'); box(cx - 32 + i, G - 6, 1, 1, '#fff4b0'); } box(cx - 1, G - 76, 2, 11, '#8a5a34'); box(cx, G - 77, 9, 5, '#ff6ae6'); box(cx, G - 77, 9, 1, '#ffc0f6'); for (let j = 0; j < 30; j++) { const w = 3 + j * 0.42; box(cx - w, G - 30 + j, w * 2, 1, j < 2 ? '#ffd23f' : '#150e30'); } lights.push([cx, G - 14, 20, 'arcane']); for (const [x, y] of [[-16, 26], [14, 36], [-8, 48], [20, 18], [-22, 12], [6, 54]]) { box(cx + x - 1, G - y, 3, 1, '#ffe88a'); box(cx + x, G - y - 1, 1, 3, '#ffe88a'); } }
+  }, 480, 550);
   // 9) 차원의 문
+  build('tower', () => {
   { const cx = 600; for (let a = 0; a < 200; a++) { const t = Math.PI + a / 199 * Math.PI, c = a % 22 < 2 ? '#3a4458' : a % 22 < 8 ? '#a8b8cc' : '#7a8aa4'; for (let r = 21; r < 28; r++) box(cx + Math.cos(t) * r, G - 32 + Math.sin(t) * r * 1.15, 2, 2, r > 26 ? lit(c, 0.35) : r < 22 ? lit(c, -0.4) : c); } bricks(cx - 28, G - 33, 8, 33, '#7a8aa4', 8, 6); bricks(cx + 21, G - 33, 8, 33, '#7a8aa4', 8, 6); box(cx - 32, G - 6, 16, 6, '#5a6a84'); box(cx + 17, G - 6, 16, 6, '#5a6a84'); box(cx - 32, G - 6, 16, 1, '#a8b8cc'); box(cx + 17, G - 6, 16, 1, '#a8b8cc'); for (const [x, y] of [[-26, 26], [-26, 16], [23, 26], [23, 16]]) { box(cx + x, G - y, 4, 1, '#3ff0e0'); box(cx + x + 1, G - y + 1, 1, 4, '#3ff0e0'); box(cx + x + 3, G - y + 3, 1, 2, '#3ff0e0'); } }
+  }, 564, 636);
   // 10) 허수아비 울타리
   for (let x = 630; x < 694; x += 9) { wood(x, G - 17, 3, 17, '#a87444'); box(x, G - 18, 3, 1, '#e0b078'); } wood(628, G - 13, 68, 3, '#b8824a'); wood(628, G - 6, 68, 3, '#b8824a'); crate(696, G, 10); barrel(748);
   // 덤불·꽃
@@ -119,11 +165,13 @@ function town32(TW, H, G) {
   box(0, G, TW, 8, '#6a5a50'); for (let row = 0; row < 2; row++) for (let x = -(row * 5); x < TW;) { const w = 7 + Math.floor(R() * 6), c = ['#b8a894', '#a89884', '#c8b8a2', '#9a8c7c'][Math.floor(R() * 4)]; box(x + 1, G + row * 4, w - 1, 3, c); box(x + 1, G + row * 4, w - 1, 1, lit(c, 0.3)); x += w; }
   // 가로등
   for (const x of [104, 250, 386, 556, 624]) { box(x - 1, G - 4, 6, 4, ink); box(x, G - 4, 4, 1, '#5a6478'); box(x + 1, G - 42, 2, 38, ink); box(x + 1, G - 42, 1, 38, '#5a6478'); box(x - 2, G - 52, 8, 10, ink); box(x - 1, G - 51, 6, 8, '#ffe08a'); box(x, G - 50, 3, 5, '#fffbe0'); box(x - 3, G - 53, 10, 1, '#3a4458'); box(x, G - 55, 4, 2, '#3a4458'); lamps.push([x + 2, G - 47]); }
-  const o = { cv, lights, smoke, lamps }; _town32.set(TW, o); return o;
+  // 다섯 명을 모두 구하면 거리에 깃발 줄이 걸려요
+  if (open && ['smith', 'enchant', 'trainer', 'paladin', 'museum'].every(k => open.includes(k))) for (const [a, b] of [[106, 251], [252, 387], [388, 557]]) for (let x = a; x < b; x++) { const u = (x - a) / (b - a), y = Math.round(G - 54 + Math.sin(u * Math.PI) * 11); box(x, y, 1, 1, '#f4e8c8'); if ((x - a) % 9 === 4) { const c = ['#ff6a6a', '#ffd84a', '#6ad0ff', '#8ae07a', '#d08aff'][Math.floor((x - a) / 9) % 5]; for (let j = 0; j < 6; j++) box(x - 2 + (j >> 1), y + 1 + j, 5 - (j >> 1) * 2, 1, j < 1 ? lit(c, 0.35) : c); } }
+  const o = { cv, lights, smoke, lamps }; _town32.set(KEY, o); return o;
 }
 // 움직이는 것: 굴뚝 연기, 화로 불빛, 창문·가로등 빛, 차원의 문
 function drawTownLife(G) {
-  const o = town32(TOWN_W, H, G), on = (x, m = 40) => x > cam - m && x < cam + W + m;
+  const op = scene === 'town' ? townOpen() : null, o = town32(TOWN_W, H, G, op), on = (x, m = 40) => x > cam - m && x < cam + W + m;
   const glow = (x, y, r, c, a) => { const gr = ctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, c + '00'); ctx.globalAlpha = a; ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; };
   for (const [x, y] of o.smoke) if (on(x)) for (let i = 0; i < 6; i++) { const p = (T * 0.22 + i / 6) % 1, r = 1 + Math.round(p * 4); ctx.globalAlpha = 0.55 * (1 - p); ctx.fillStyle = i % 2 ? '#f4ece4' : '#d8ccc8'; const px = Math.round(x + p * 16 + Math.sin(p * 7 + i) * 3), py = Math.round(y - p * 34); ctx.fillRect(px - r, py - r + 1, r * 2, r * 2 - 2); ctx.fillRect(px - r + 1, py - r, r * 2 - 2, r * 2); } ctx.globalAlpha = 1;
   if (!gfx.low) for (const [x, y, r, k] of o.lights) { if (!on(x)) continue;
@@ -132,5 +180,7 @@ function drawTownLife(G) {
     else if (k === 'arcane') { glow(x, y, 26, '#c050f0', 0.38 + Math.sin(T * 2.6) * 0.12); for (let i = 0; i < 3; i++) { const c = T * 0.45 + i / 3, p = c % 1; twinkle(ctx, x + (_h1(Math.floor(c) * 7 + i) - 0.5) * 30, y - p * 34, p, '#ff9ae8'); } }
     else glow(x, y, r * 1.5, '#ffcf6a', 0.16 + Math.sin(T * 1.5 + x) * 0.03); }
   if (!gfx.low) for (const [x, y] of o.lamps) if (on(x)) glow(x, y, 20, '#ffe08a', 0.42 + Math.sin(T * 5 + x) * 0.05);
-  if (on(600)) { const cx = 600, cy = G - 28; for (let y = -27; y < 28; y++) { const w = Math.floor(20 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.min(0, y) / 28, 2)))); if (y > 0 && w < 1) continue; for (let x = -w; x < w; x += 2) { const a = Math.atan2(y, x), r = Math.hypot(x, y), v = Math.sin(a * 3 - r * 0.32 + T * 3.4); ctx.fillStyle = r < 4 ? '#ffffff' : v > 0.6 ? '#b8fff6' : v > 0 ? '#3ff0e0' : v > -0.6 ? '#2a86d8' : '#1c3f9c'; ctx.fillRect(cx + x, cy + y, 2, 1); } } }
+  if (op) drawVillagers(op, on, G);
+  if (on(600) && op && !op.includes('tower')) { if (Math.sin(T * 1.3) > 0.7) { ctx.globalAlpha = 0.5; ctx.fillStyle = '#3ff0e0'; ctx.fillRect(600, G - 30, 1, 4); ctx.globalAlpha = 1; } }
+  else if (on(600)) { const cx = 600, cy = G - 28; for (let y = -27; y < 28; y++) { const w = Math.floor(20 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.min(0, y) / 28, 2)))); if (y > 0 && w < 1) continue; for (let x = -w; x < w; x += 2) { const a = Math.atan2(y, x), r = Math.hypot(x, y), v = Math.sin(a * 3 - r * 0.32 + T * 3.4); ctx.fillStyle = r < 4 ? '#ffffff' : v > 0.6 ? '#b8fff6' : v > 0 ? '#3ff0e0' : v > -0.6 ? '#2a86d8' : '#1c3f9c'; ctx.fillRect(cx + x, cy + y, 2, 1); } } }
 }

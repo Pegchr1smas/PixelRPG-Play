@@ -364,9 +364,10 @@ Multi = (() => {
         let ang = w.style === 'shoot' ? 0 : w.style === 'thrust' ? 0.25 : 0.5, ox = 0;
         const sw = +pr.sw || 0;
         if (sw > 0) { if (w.style === 'swing') ang = -2.1 + (1 - Math.pow(1 - sw, 3)) * 4; else if (w.style === 'thrust') { ang = Math.PI / 2; ox = Math.sin(sw * Math.PI) * 16 - 4; } }
-        else if (hw.k === 1) { ang = 0.85; ox = 4; }
+        else if (hw.k === 1 && w.style !== 'shoot') { ang = it.wtype === 'spear' ? 0.55 : 0.85; ox = 4; }
+        const oyA = hw.arm ? (it.wtype === 'staff' ? -10 : it.wtype === 'bow' ? -4 : it.wtype === 'spear' && !sw ? -7 : 0) : 0;
         ctx.save();
-        ctx.translate(hsx + (face > 0 ? 23 : 9) + ox * face, hsy + 25);
+        ctx.translate(hsx + (face > 0 ? 23 : 9) + ox * face, hsy + 25 + oyA);
         ctx.scale(face, 1); ctx.rotate(ang);
         const hk = hw.k || 2, dw = hw.spr.width * hk, dh = hw.spr.height * hk, x0 = -hw.px * hk, y0 = -hw.py * hk;
         if (it.rarity >= 3 || it.lvl >= 10 || it.tier >= DIVINE_TIER) {
@@ -375,9 +376,9 @@ Multi = (() => {
           for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(gc, x0 + dx, y0 + dy, dw, dh);
           ctx.globalAlpha = 1;
         }
-        if (hw.k === 1 && !gfx.low) drawSwordFx(ctx, it, hw.py - 4, 2.3, false);
+        if (hw.k === 1 && !gfx.low) (hw.arm && it.wtype !== 'dagger' ? drawArmFx(ctx, it, hw.len, false) : drawSwordFx(ctx, it, hw.arm ? hw.len : hw.py - 4, 2.3, false));
         ctx.drawImage(hw.spr, x0, y0, dw, dh);
-        if (hw.k === 1 && !gfx.low) drawSwordFx(ctx, it, hw.py - 4, 2.3);
+        if (hw.k === 1 && !gfx.low) (hw.arm && it.wtype !== 'dagger' ? drawArmFx(ctx, it, hw.len, true) : drawSwordFx(ctx, it, hw.arm ? hw.len : hw.py - 4, 2.3));
         ctx.restore();
         // 인챈트 입자 + 고강화 반짝임
         const handX = s.x + 7 + (face > 0 ? 9 : -9), handY = s.y + 25;

@@ -565,6 +565,7 @@ const iconKey = it => (it.slot === 'weapon' ? 'w_' + (it.wtype || 'sword') : it.
 function itemIcon(it) {
   if (it.slot !== 'weapon' && !isRetro()) return gearIconHD(it);   // v0.42: 새 방어구 아이콘
   if (it.slot === 'weapon' && (it.wtype || 'sword') === 'sword' && typeof swordIcon === 'function' && !isRetro()) return swordIcon(it);   // v0.41: 64칸 도트 검
+  if (it.slot === 'weapon' && !isRetro() && ARM_ART[it.wtype]) return armIcon(it);   // v0.45
   const mat = MATERIALS[it.tier];
   // v0.25.11: 재질마다 다른 그림 (gear.js)
   if (typeof gearIconRows === 'function') {
@@ -735,6 +736,7 @@ const HELD = {
 function heldWeapon(it) {
   const type = it.wtype || 'sword';
   if (type === 'sword' && typeof heldSword === 'function' && !isRetro()) return heldSword(it);
+  if (!isRetro() && ARM_ART[type]) return heldArm(it);   // v0.45: 다른 무기도 새 그림
   const mat = MATERIALS[it.tier];
   if (typeof gearHeld === 'function') {   // v0.25.11: 재질마다 다른 무기 모양
     const h = gearHeld(type, it.tier);
@@ -817,6 +819,7 @@ function getTownBackground(W, H, GROUND) {
 
 // 소지품 아이콘
 function itemDefIcon(key) {
+  if (!isRetro()) { const h = itemHD(key); if (h) return h; }
   const d = ITEM_DEFS[key];
   const c = d.rainbow ? rainbow(0, 80) : d.color;
   const M = d.rainbow ? rainbow(4, 55) : shade(d.color);

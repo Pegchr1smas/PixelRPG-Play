@@ -3021,6 +3021,7 @@ function drawPortal(x, red = false) {
   if (Math.random() < 0.3) parts.push({ x: x + rand(-8, 8), y: cy + rand(-18, 18), vx: 0, vy: -15, g: 0, life: 0.5, max: 0.5, color: '#d0a0ff', size: 1 });
 }
 function drawDropItem(d, i) {
+  if (!isRetro()) { drawDropHD(d, i); return; }
   if (d.mat) {
     const D = ITEM_DEFS[d.mat], col = D.rainbow ? rainbow(0) : D.color;
     const bob = d.onGround ? Math.round(Math.sin(T * 4 + d.x) * 1.5) : 0;
@@ -3380,7 +3381,8 @@ function drawWeapon(hsx, hsy) {
     else if (w.style === 'thrust') { ang = Math.PI / 2; ox = Math.sin(p * Math.PI) * 16 - 4; oy = -10; }
     else { ox = -Math.sin(p * Math.PI) * 3; ang = 0; }
   } else if (w.style === 'shoot') ox = 2;
-  if (hw.k === 1 && hero.swing <= 0) { ang = 0.85; ox += 4; }   // v0.41: 큰 검은 앞으로 내밀어 들어서 얼굴을 가리지 않게
+  if (hw.k === 1 && hero.swing <= 0 && w.style !== 'shoot') { ang = it.wtype === 'spear' ? 0.55 : 0.85; ox += it.wtype === 'dagger' ? 1 : 4; }
+  if (hw.arm) { if (w.style === 'shoot') { ox += it.wtype === 'staff' ? 3 : 4; oy -= it.wtype === 'staff' ? 10 : 4; } else if (it.wtype === 'spear' && hero.swing <= 0) oy -= 7; }   // v0.41: 큰 검은 앞으로 내밀어 들어서 얼굴을 가리지 않게
   if (hero.spin > 0) ang = T * 25;
   if (hero.dash) { ang = w.style === 'thrust' ? Math.PI / 2 : 1.4; oy = -8; }
   ctx.save();
@@ -3395,11 +3397,11 @@ function drawWeapon(hsx, hsy) {
     ctx.globalAlpha = 1;
   }
   const swFx = hw.k === 1 && !gfx.low;
-  const enFx = it.ench && !isRetro(), enL = hw.py * hk;
+  const enFx = it.ench && !isRetro(), enL = hw.arm ? hw.len + 8 : hw.py * hk;
   if (enFx) drawWeaponEnch(ctx, it, enL, false);
-  if (swFx) drawSwordFx(ctx, it, hw.py - 4, 0, false);
+  if (swFx) (hw.arm && it.wtype !== 'dagger' ? drawArmFx(ctx, it, hw.len, false) : drawSwordFx(ctx, it, hw.arm ? hw.len : hw.py - 4, 0, false));
   ctx.drawImage(hw.spr, x0, y0, dw, dh);
-  if (swFx) drawSwordFx(ctx, it, hw.py - 4);
+  if (swFx) (hw.arm && it.wtype !== 'dagger' ? drawArmFx(ctx, it, hw.len) : drawSwordFx(ctx, it, hw.arm ? hw.len : hw.py - 4));
   if (enFx) drawWeaponEnch(ctx, it, enL, true);
   ctx.restore();
   if (it.ench && isRetro() && Math.random() < 0.1 + it.ench.lv * 0.1) {
@@ -3521,7 +3523,7 @@ function draw() {
 
   const ri = regionIndex(S.stage);
   const reg = REGIONS[ri];
-  if (scene === 'town' || scene === 'title') { ctx.drawImage(getTownSky(W, H, GROUND), 0, 0); if (isRetro()) ctx.drawImage(getTownStreet(TOWN_W, H, GROUND), -cam, 0); else { ctx.drawImage(town32(TOWN_W, H, GROUND).cv, -cam, 0); ctx.save(); ctx.translate(-cam, 0); drawTownLife(GROUND); ctx.restore(); } }
+  if (scene === 'town' || scene === 'title') { ctx.drawImage(getTownSky(W, H, GROUND), 0, 0); if (isRetro()) ctx.drawImage(getTownStreet(TOWN_W, H, GROUND), -cam, 0); else { ctx.drawImage(town32(TOWN_W, H, GROUND, scene === 'town' ? townOpen() : null).cv, -cam, 0); ctx.save(); ctx.translate(-cam, 0); drawTownLife(GROUND); ctx.restore(); } }
   else {
     drawBackground(ctx, ri, cam, W, H, GROUND, T, gfx.low); drawEnvSky(); drawInfVoid();   // v0.40: 하늘·구름·언덕·땅이 층마다 다른 속도로 (원근감)
   }
@@ -3584,6 +3586,7 @@ function draw() {
     if (mhd && drawMobHD(m, flashing, alpha, sq)) { drawMobMarks(m); if (!m.dead && m.hp < m.maxHp && !(m.burrow > 0)) bar(Math.round(cx - 12), Math.round(m.y - 9), 24, 2, m.hp / m.maxHp, '#e43b44'); continue; }
     if (m.burrow > 0) continue;
     drawMobMarks(m);
+    if (m.boss && !isRetro() && drawBossHD(m, flashing, alpha, sq)) continue;   // v0.45
     const bArt = m.boss && !TR && bossSprite(m.name, m.phase2 ? 'p2' : m.enraged ? 'rage' : 'n');
     if (bArt) { drawBossArt(m, bArt, flashing, alpha, sq); if (!m.boss && !m.dead && m.hp < m.maxHp) bar(Math.round(cx - 12), Math.round(m.y - 7), 24, 2, m.hp / m.maxHp, '#e43b44'); continue; }
     ctx.save(); ctx.globalAlpha = alpha * (m.ty.ghost ? 0.8 : 1) * (m.fade != null ? m.fade : 1);
@@ -4104,7 +4107,7 @@ function renderShop() {
   const asHTML = `<div class="autosell as-shop">${autoSellHTML()}</div>`;
   el.innerHTML = asHTML + shopItems().map(s => `
     <div class="shop-row">
-      <div class="shop-icon ${s.img ? 'img' : 'i-' + s.icon}">${s.img ? `<img src="${itemDefIconURL(s.img)}" alt="">` : ''}</div>
+      <div class="shop-icon ${s.img || shopIconImg(s.icon) ? 'img' : 'i-' + s.icon}">${s.img ? `<img src="${itemDefIconURL(s.img)}" alt="">` : shopIconImg(s.icon)}</div>
       <div class="shop-info"><b>${s.name}</b><div>${s.desc}</div></div>
       ${s.soldOut ? '<button disabled class="small">최대</button>' : costBtn('구매', s.cost, `data-buy="${s.key}"`, 'small')}
     </div>`).join('') + gemShopHTML();

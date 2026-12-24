@@ -80,10 +80,11 @@ function genLevel(stage) {
   while (x < endZone) { let k = pickSeg(); for (let t = 0; t < 3 && (k === last || used[k] > 2); t++) k = pickSeg(); if (PIT[k] && x - lastPit < 110) k = SEG.zone && R.zone ? 'zone' : 'open'; used[k] = (used[k] || 0) + 1; SEG[k](); last = k; }
   ground.push([gStart, LW]);
   // 상자: 후보 자리 중에서 들어갈 때마다 다르게 2~4개. 어려운 자리일수록 뽑힐 확률이 높아요
-  const pool = spots.slice(), nCh = Math.min(pool.length, stage < 3 ? 1 + (Math.random() < 0.5) : 2 + (Math.random() < 0.6) + (Math.random() < 0.3));
+  const pool = spots.slice(), nCh = Math.min(pool.length, stage < 3 ? 1 + (Math.random() < 0.5) : (LW < 900 ? 1 : 2) + (Math.random() < 0.6) + (Math.random() < 0.3) + (LW > 1400 ? 1 : 0));
   for (let i = 0; i < nCh; i++) { let r = Math.random() * pool.reduce((a, s) => a + s.v, 0), j = 0; while (j < pool.length - 1 && (r -= pool[j].v) > 0) j++; const s = pool.splice(j, 1)[0]; if (chests.some(c => Math.abs(c.x + 6 - s.x) < 30 && Math.abs(c.y + 10 - s.y) < 20)) continue; const c = mkChest(s.x, s.y, rng, stage); if (s.v >= 1.4 && c.kind === 'wood' && Math.random() < 0.4) c.kind = 'iron'; chests.push(c); }
   const inZone = dx => zones.some(z => dx > z.x - 12 && dx < z.x + z.w + 12) || drafts.some(d => dx > d.x - 14 && dx < d.x + d.w + 14) || warps.some(w => Math.abs(dx - w.x) < 26);
-  for (let i = 0; i < LW / 44; i++) { const dx = Math.round(rng() * LW); if (!pits.some(p => dx > p[0] - 20 && dx < p[1] + 14) && !spikes.some(s => dx > s.x - 14 && dx < s.x + s.w + 14) && !springs.some(s => Math.abs(dx - s.x) < 22) && !inZone(dx)) deco.push({ x: dx, k: Math.floor(rng() * 4) }); }
+  // 장식: 그림 하나가 36칸이라 서로 40칸은 떨어지게, 바로 옆과 같은 그림은 피해요
+  let lk = -1; for (let dx = 24 + rng() * 40; dx < LW - 60; dx += 40 + rng() * 46) { const x0 = Math.round(dx); if (pits.some(p => x0 > p[0] - 22 && x0 < p[1] + 16) || spikes.some(s => x0 > s.x - 22 && x0 < s.x + s.w + 20) || springs.some(s => Math.abs(x0 - s.x) < 30) || back.some(b => b.x != null && b.y == null && b.k !== 'rope' && Math.abs(x0 - b.x) < 24) || pend.some(s => Math.abs(x0 - s.x) < 14) || inZone(x0) || chests.some(c => c.y > GROUND - 20 && Math.abs(c.x - x0) < 30)) continue; const dn = (REGION_DECO32[ri] || REGION_DECO32[0]).length; let k = Math.floor(rng() * dn); if (k === lk) k = (k + 1) % dn; lk = k; deco.push({ x: x0, k }); }
   return { w: LW, ground, pits, plats, spikes, chests, deco, spawnPts, springs, endZone, portalX: LW - 28, zones, back, pend, warps, drafts, grav: R.grav || 1, ev: { k: R.ev, t: 7 + Math.random() * 5, on: 0, dir: 1 }, ri, st, items: [] };
 }
 

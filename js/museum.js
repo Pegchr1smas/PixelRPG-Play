@@ -6,7 +6,7 @@ const monKey = (ri, name) => ri + ':' + name;
 function codexMonList(ri) {
   const r = REGIONS[ri];
   return r.mons.map(d => ({ key: monKey(ri, d.name), name: d.name, img: () => (!isRetro() && mobIconURL(d.name)) || getSprite(d.type, d.ov), trait: mobTrait(d.name), boss: false }))
-    .concat([{ key: monKey(ri, r.boss.name), name: r.boss.name, img: () => bossSprite(r.boss.name) || getSprite(r.boss.type, r.boss.ov), boss: true }]);
+    .concat([{ key: monKey(ri, r.boss.name), name: r.boss.name, img: () => (!isRetro() && bossIcon(r.boss.name)) || bossSprite(r.boss.name) || getSprite(r.boss.type, r.boss.ov), boss: true }]);
 }
 const gearKey = (tier, slot) => tier + ':' + slot;
 const CODEX_TIERS = DIVINE_TIER + 1;   // 나무 ~ 신성석 (무한은 도감 밖)

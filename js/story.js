@@ -24,6 +24,11 @@ const Story = (() => {
     else g.drawImage(img, Math.round(x), Math.round(y), img.width * s, img.height * s);
     g.restore();
   }
+  // 보스: 예전 32칸 자리(x, y, 배율)에 새 그림의 발이 오도록 맞춰요
+  function sprB(name, v, x, y, s = 2, flip = false, a = 1, col) {
+    const n = !isRetro() && boss32(name, 0, v || 'n'), im = n || bossSprite(name, v || 'n'), pic = im && col ? colorSprite(im, col) : im; if (!n) { spr(pic, x, y, s, flip, a); return; }
+    const k = s / 2; g.save(); g.globalAlpha *= a; g.translate(Math.round(x + 16 * s), Math.round(y + 32 * s)); if (flip) g.scale(-1, 1); if (k < 1) g.imageSmoothingEnabled = true; g.drawImage(pic, -BCX * k, -BCY * k, BW * k, BH * k); g.restore();
+  }
   const hero = () => heroSprite(S.eq, false, S.look);
   const npc = key => { const s = TOWN_SPOTS.find(s => s.key === key) || {}; return npcSpriteOf(s); };
   const paladin = () => heroSprite(ALLY_EQ, false, ALLY_LOOK);
@@ -69,15 +74,15 @@ const Story = (() => {
     intro: [
       { draw() { bgGrad('#fffbea', '#ffd86b'); motes('#ffffff', 40); rays(160, 70, 12, 70 + Math.sin(t) * 6, '#ffffff', 0.5); orb(160, 70, 34, 'rgba(255,255,255,1)'); orb(160, 70, 16, 'rgba(255,240,180,1)'); },
         text: ['아주 먼 옛날, 창조신은 빛으로 세상을 빚었어요.', '그리고 남은 빛을 세상 곳곳의 돌과 장비에 나누어 담았지요.'] },
-      { draw() { bgGrad('#1a0a24', '#3b1d3f'); stars(60, '#b25df0'); orb(160, 92, 70, 'rgba(120,40,160,0.9)', 0.6 + Math.sin(t * 3) * 0.1); spr(bossSprite('창조신의 그림자'), 128, 58 + bob(2), 2); },
+      { draw() { bgGrad('#1a0a24', '#3b1d3f'); stars(60, '#b25df0'); orb(160, 92, 70, 'rgba(120,40,160,0.9)', 0.6 + Math.sin(t * 3) * 0.1); sprB('창조신의 그림자', 'n', 128, 58 + bob(2), 2); },
         text: ['하지만 빛이 강할수록 그림자도 짙어지는 법.', '어느 날, 창조신의 그림자가 떨어져 나와 세상의 끝 너머로 숨어 버렸어요.'] },
-      { draw() { bgRegion(7); g.fillStyle = 'rgba(40,0,40,0.35)'; g.fillRect(0, 0, SW, SH); spr(bossSprite('마왕'), 190, SG - 64 + 1, 2, true); spr(bossSprite('고블린 대장'), 90, SG - 32, 1); spr(bossSprite('해골 기사'), 128, SG - 32, 1); spr(bossSprite('킹 슬라임'), 56, SG - 32, 1); motes('#e43b44', 20, true); },
+      { draw() { bgRegion(7); g.fillStyle = 'rgba(40,0,40,0.35)'; g.fillRect(0, 0, SW, SH); sprB('마왕', 'n', 190, SG - 64 + 1, 2, true); sprB('고블린 대장', 'n', 90, SG - 32, 1); sprB('해골 기사', 'n', 128, SG - 32, 1); sprB('킹 슬라임', 'n', 56, SG - 32, 1); motes('#e43b44', 20, true); },
         text: ['그림자의 기운이 퍼지자 마왕과 괴물들이 깨어났어요.', '숲과 사막과 얼음 땅이 하나씩 어둠에 물들어 갔어요.'] },
       { draw() { bgTown(); spr(npc('shop'), 200, SG - 32, 2, true); spr(npc('smith'), 244, SG - 32, 2, true); fieldHero(110 + Math.min(40, t * 8)); },
         text: ['초원 마을의 젊은 모험가, {이름}.', '"빛을 모으면 그림자를 막을 수 있다." 오래된 전설을 믿고, {이름은} 첫 걸음을 내디뎌요.'] },
     ],
     mid40: [
-      { draw() { bgRegion(7); const a = Math.max(0.25, 1 - t * 0.15); spr(colorSprite(bossSprite('마왕'), '#566c86'), 180, SG - 64, 2, true, a); orb(212, SG - 40 - t * 12, 14, 'rgba(40,0,60,1)', Math.max(0, 1 - t * 0.12)); fieldHero(110); },
+      { draw() { bgRegion(7); const a = Math.max(0.25, 1 - t * 0.15); sprB('마왕', 'n', 180, SG - 64, 2, true, a, '#566c86'); orb(212, SG - 40 - t * 12, 14, 'rgba(40,0,60,1)', Math.max(0, 1 - t * 0.12)); fieldHero(110); },
         text: ['마왕: "크윽… 나는… 조종당하고 있었을 뿐이다…"', '쓰러진 마왕의 몸에서 검은 그림자가 빠져나와 세상의 끝 쪽으로 날아갔어요.', '마왕도 꼭두각시였어요. 진짜 적은 세상의 끝 너머에 있어요.'] },
     ],
     mid80: [
@@ -85,7 +90,7 @@ const Story = (() => {
         text: ['종말의 거신이 무너지자 세상의 끝이 갈라지며 빛의 길이 열렸어요.', '그 너머는 신의 땅. 그림자는 그곳 신의 옥좌에 앉아 기다리고 있어요.'] },
     ],
     ending: [
-      { draw() { bgRegion(19); const a = Math.max(0, 1 - t * 0.12); spr(bossSprite('창조신의 그림자', 'p2'), 176, SG - 64, 2, true, a); orb(208, SG - 32, 20 + t * 8, 'rgba(255,255,255,1)', Math.min(1, t * 0.15)); motes('#ffffff', 40, true); fieldHero(100); },
+      { draw() { bgRegion(19); const a = Math.max(0, 1 - t * 0.12); sprB('창조신의 그림자', 'p2', 176, SG - 64, 2, true, a); orb(208, SG - 32, 20 + t * 8, 'rgba(255,255,255,1)', Math.min(1, t * 0.15)); motes('#ffffff', 40, true); fieldHero(100); },
         text: ['창조신의 그림자가 무너지며, 빛과 어둠이 하나로 섞이기 시작했어요.'] },
       { draw() { bgGrad('#fffbea', '#ffd86b'); motes('#ffffff', 40); rays(200, 64, 14, 72, '#ffffff', 0.5); orb(200, 64, 38, 'rgba(255,255,255,1)'); orb(200, 64, 16, 'rgba(255,240,180,1)'); spr(hero(), 90, SG - 28 + bob(1), 2); },
         text: ['창조신: "{이름}, 네가 모은 빛이 나를 다시 하나로 만들었구나."', '창조신: "고맙다, 작은 용사여. 이제 세상은 다시 빛과 그림자가 함께 숨 쉴 거란다."'] },
@@ -105,7 +110,7 @@ const Story = (() => {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 0, SW, SH);
     const a = Math.min(1, lt * 2, (each - lt) * 2);
     const boss = REGIONS[ri].boss;
-    spr(bossSprite(boss.name, boss.final ? 'p2' : 'n'), 32, SG - 64 + bob(1), 2, false, a);
+    sprB(boss.name, boss.final ? 'p2' : 'n', 32, SG - 64 + bob(1), 2, false, a);
     txt(REGIONS[ri].name, 64, 22, '#ffe14d', 8, 'center', false);
     txt(boss.name, 64, SG + 12, '#ffffff', 8);
     // 오른쪽에 올라가는 크레딧
