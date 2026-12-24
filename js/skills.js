@@ -39,6 +39,7 @@ function tierStrike() {
   for (const m of targets) {
     const mx = m.x + m.w / 2, my = m.y + m.h / 2;
     for (let i = 0; i < 14; i++) parts.push({ x: mx + rand(-5, 5), y: my - 130 + i * 9.5, vx: rand(-12, 12), vy: rand(50, 110), g: 0, life: 0.26, max: 0.26, color: Math.random() < 0.4 ? '#ffffff' : col, size: 2 });
+    if (inf && !isRetro() && !gfx.low) infFalls.push({ x: mx, y: my, t: 0 });
     burst(mx, my, inf ? 20 : 14, col);
     sparks.push({ x: mx, y: my, life: 0.2, max: 0.2, size: inf ? 30 : 22, color: col });
     pHit(m, inf ? 2.6 : 1.6, mx < heroCx() ? -1 : 1, 0.8);
@@ -328,7 +329,7 @@ function resetSkillsForClass() {
 function useInfUlt(w, type) {
   const name = INF_ULT_NAMES[type] || '무한 붕괴';
   const total = ULT_MULT * (w.rarity >= MYTH ? 1.5 : 1) * (w.rarity >= TRANS ? 1.3 : 1) * 1.5 * 1.5;
-  ultFx = { type, divine: true, inf: true, t: 0, dur: 3.1, total, ev: [], fx: [], home: { x: hero.x, y: hero.y }, freeze: false };
+  ultFx = { type, divine: true, inf: true, t: 0, dur: isRetro() ? 3.1 : 3.7, total, ev: [], fx: [], home: { x: hero.x, y: hero.y }, freeze: false };
   const E = (at, fn) => ultFx.ev.push({ at, fn });
   const fx = ultFx.fx;
   E(0.05, () => { fx.push({ k: 'ivoid', t: 0 }); fx.push({ k: 'sigil', x: cam + W / 2, y: 62, t: 0 }); sfx.myth && sfx.myth(); });
@@ -340,13 +341,14 @@ function useInfUlt(w, type) {
     shake = 0.2; sfx.swing();
   });
   E(1.75, () => fx.push({ k: 'implode', x: cam + W / 2, t: 0 }));
+  if (!isRetro()) { E(1.83, () => fx.push({ k: 'colossus', t: 0 })); E(2.75, () => fx.push({ k: 'after', t: 0 })); }   // 그림만
   E(2.25, () => {
     fx.push({ k: 'nova', x: cam + W / 2, t: 0 });
     ultHitAll(total * 0.52, 3);
     for (const m of onScreen()) { m.vulnT = Math.max(m.vulnT || 0, 6); if (m.boss) { if (m.ai) m.ai.wait += 1.5; } else m.stun = 2.5; }
     shake = 1; flashT = 1; sfx.thunder(); sfx.ult();
   });
-  hero.inv = Math.max(hero.inv, ultFx.dur + 0.5);
+  hero.inv = Math.max(hero.inv, 3.6);
   slowT = 0.4; flashT = 0.8; shake = 0.5;
   S.stat.ults++; S.stat.infUlt = (S.stat.infUlt || 0) + 1;
   sfx.ult();

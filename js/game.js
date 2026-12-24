@@ -2641,7 +2641,7 @@ function drawUlt() {
   const gold = i => (i % 2 ? '#ffd86b' : '#fff4c2');
   const col = i => (dv ? gold(i) : rainbow(i * 3 + Math.floor(T * 20), 70));
   // 화면 색
-  ctx.globalAlpha = (U.inf ? 0.55 : U.freeze ? 0.45 : 0.16) * a; ctx.fillStyle = U.inf ? '#120c2e' : U.freeze ? '#2a2a3a' : dv ? '#fff4c2' : rainbow(0, 70); ctx.fillRect(cam, 0, W, H); ctx.globalAlpha = 1;
+  ctx.globalAlpha = (infUltOn() ? 0 : U.inf ? 0.55 : U.freeze ? 0.45 : 0.16) * a; ctx.fillStyle = U.inf ? '#120c2e' : U.freeze ? '#2a2a3a' : dv ? '#fff4c2' : rainbow(0, 70); ctx.fillRect(cam, 0, W, H); ctx.globalAlpha = 1;
   for (const f of U.fx) {
     const p = f.t;
     if (!isRetro() && !gfx.low && drawUltHD(f, p, U)) continue;
@@ -3581,7 +3581,7 @@ function draw() {
   const reg = REGIONS[ri];
   if (scene === 'town' || scene === 'title') { ctx.drawImage(getTownSky(W, H, GROUND), 0, 0); if (isRetro()) ctx.drawImage(getTownStreet(TOWN_W, H, GROUND), -cam, 0); else { ctx.drawImage(town32(TOWN_W, H, GROUND).cv, -cam, 0); ctx.save(); ctx.translate(-cam, 0); drawTownLife(GROUND); ctx.restore(); } }
   else {
-    drawBackground(ctx, ri, cam, W, H, GROUND, T, gfx.low);   // v0.40: 하늘·구름·언덕·땅이 층마다 다른 속도로 (원근감)
+    drawBackground(ctx, ri, cam, W, H, GROUND, T, gfx.low); drawInfVoid();   // v0.40: 하늘·구름·언덕·땅이 층마다 다른 속도로 (원근감)
   }
   for (const p of world.amb) { ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.amb === 'leaf' ? 2 : 1, p.amb === 'snow' ? 2 : 1); }
 
@@ -3637,6 +3637,7 @@ function draw() {
     // 맞으면 옆으로 퍼지며 찌그러졌다가 돌아와요
     const sq = m.squash || 0, sxm = 1 + 0.25 * sq, sym = 1 - 0.2 * sq;
     const dw = size * sxm, dh = size * sym, dx0 = cx - dw / 2, dy0 = msy + size - dh + (m.dead ? m.deadT * 16 : 0);
+    if (m.dummy && !isRetro()) { drawDummyHD(m, flashing, m.dead ? Math.max(0, 1 - m.deadT / 0.5) : 1); continue; }
     const bArt = m.boss && !TR && bossSprite(m.name, m.phase2 ? 'p2' : m.enraged ? 'rage' : 'n');
     if (bArt) { drawBossArt(m, bArt, flashing, alpha, sq); if (!m.boss && !m.dead && m.hp < m.maxHp) bar(Math.round(cx - 12), Math.round(m.y - 7), 24, 2, m.hp / m.maxHp, '#e43b44'); continue; }
     ctx.save(); ctx.globalAlpha = alpha * (m.ty.ghost ? 0.8 : 1);

@@ -73,6 +73,7 @@ function drawEffectsHD() {
     ctx.globalAlpha = 0.5; fxRing(hx, hero.y + 28, R * (0.8 + (T * 2.2 % 1) * 0.35), 5, 1, C[1], 0, 6.2832, 3); ctx.globalAlpha = 1;
     if (Math.random() < 0.7) parts.push({ x: hx + rand(-R, R), y: hero.y + rand(18, 28), vx: rand(-20, 20), vy: rand(-70, -20), g: 60, life: 0.4, max: 0.4, color: pick([C[1], C[2], '#c8b89a']), size: 1 });
   }
+  drawInfHits();
   for (const p of world.projs) fxProj(p);
   // 창 꿰뚫기 · 화염구
   const th = world.thrust;
@@ -142,6 +143,7 @@ function fxProj(p) {
 }
 // ---------- 필살기 ----------
 function drawUltHD(f, p, U) {
+  if (U.inf && drawInfUltHD(f, p, U)) return true;
   const C = U.inf ? FXC.inf : U.divine ? FXC.holy : fxHueSet(Math.floor(T * 14)), A = ctx.globalAlpha, mid = GROUND - 46;
   if (f.k === 'crescent') { if (p > 0.55) return true; const e = 1 - Math.pow(1 - Math.min(1, p * 3), 2), al = p < 0.25 ? 1 : 1 - (p - 0.25) / 0.3, a1 = -2.1 + e * 3.4; fxCrescent(f.x, mid, 78, Math.max(-2.1, a1 - 2.8), a1, 24, C, { face: f.dir, alpha: al, tail: 0.8 }); fxCrescent(f.x, mid, 54, Math.max(-2.1, a1 - 2.4), a1 - 0.15, 10, C, { face: f.dir, alpha: al * 0.7, tail: 1 }); return true; }
   if (f.k === 'bigsword') { const y = Math.min(GROUND - 6, -130 + p * 640), im = swordSprite(9, 0, false), s = 2; ctx.save(); ctx.globalAlpha = 0.35; for (let i = 0; i < 5; i++) _fr(f.x - 16 + i * 8, 0, 3, Math.max(0, y - 70), C[2]); ctx.globalAlpha = 1; ctx.translate(Math.round(f.x), Math.round(y)); ctx.scale(1, -1); ctx.drawImage(im, -SWORD_W / 2 * s, 0, SWORD_W * s, SWORD_H * s); ctx.restore(); if (y >= GROUND - 7) { fxRing(f.x, GROUND - 2, 30 + (T * 60 % 30), 6, 1, C[1]); } return true; }
