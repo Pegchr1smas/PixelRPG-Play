@@ -475,6 +475,7 @@ function calcStats(eq = S.eq) {
   st.move = 1 + (cb.move || 0);
   st.atk *= 1 + S.trainAtk * TRAIN_BONUS;
   if (!TR && typeof codexBonus === 'function') { const cb2 = codexBonus(); st.atk *= 1 + cb2.atk; st.hp *= 1 + cb2.hp; }
+  if (!TR && typeof questBonus === 'function') { const q2 = questBonus(); st.atk *= 1 + q2.atk / 100; st.hp *= 1 + q2.hp / 100; st.gold += q2.gold; }
   st.hp *= 1 + S.trainHp * TRAIN_BONUS;
   st.crit = Math.min(st.crit, 100);
   st.spd = Math.min(st.spd, 200);
@@ -1285,7 +1286,7 @@ function fellInPit(m) {
   S.gold += g;
   floaters.push({ x: clamp(m.x, 20, level.w - 20), y: GROUND - 20, text: `추락! +${fmt(g)}G`, color: '#ffcd75', size: 9, life: 1, max: 1 });
   sfx.coin();
-  S.kills++;
+  S.kills++; qKill(m);
   if (m.boss) world.bossDead = true; else world.kills++;
   checkClear();
   uiDirty = true;
@@ -1405,7 +1406,7 @@ function killMonster(m) {
   if (m.boss) { slowT = 0.9; flashT = Math.max(flashT, 0.4); shake = 0.6; }
   if (m.minion) { world.coins.push({ x: cx, y: cy, vx: rand(-40, 40), vy: -120, v: m.gold * 0.3, t: 0 }); gainXp(monsterXp(S.stage, false) * 0.2); return; }
   mobOnDeath(m);
-  S.kills++;
+  S.kills++; qKill(m);
   codexMon(m);
   passiveOnKill(m, cx, cy);
   if (m.mimic) {
@@ -1508,7 +1509,7 @@ function checkClear() {
   if (TR) { towerCheckClear(); return; }
   if (world.kills < world.total) return;
   if (world.hasBoss && !world.bossDead) return;
-  world.cleared = true; evOnClear();
+  world.cleared = true; if (scene === 'boss' || !isBossStage(S.stage)) qEv('clear'); evOnClear();
   const breg = REGIONS[regionIndex(S.stage)];
   if (scene === 'boss' && !TR) storyOnBossClear(S.stage, breg);
   if (scene === 'boss' && breg.boss.gate && !S.ending) {
@@ -2019,7 +2020,7 @@ function revealMimic(c) {
   floaters.push({ x: c.x + 6, y: c.y - 16, text: '미믹이다!', color: '#ff5a5a', size: 11, life: 1.2, max: 1.2 });
 }
 function openChest(c) {
-  c.opened = true;
+  c.opened = true; qEv('chest');
   sfx.chest();
   const K = CHEST_KINDS[c.kind || 'wood'], kind = c.kind || 'wood';
   const g = monsterStats(S.stage, false).gold * ({ wood: 4, iron: 10, gold: 25, gem: 3, potion: 2 }[kind] || 4);
@@ -2352,7 +2353,7 @@ function tryDodge(mv) {
   useStamina(dc);
   const dir = mv || hero.face;
   hero.face = dir; hero.swing = 0; hero.spin = 0;
-  hero.roll = { t: DODGE_TIME, dir }; S.stat.dodges++;
+  hero.roll = { t: DODGE_TIME, dir }; S.stat.dodges++; qEv('dodge');
   if (TR && TR.augs.dwave) for (const d of [-1, 1]) world.projs.push({ kind: 'shock', x: heroCx() - 8, y: GROUND - 20, w: 16, h: 20, vx: d * 220, vy: 0, dist: 0, max: 150, mult: 1.0, pierce: true, knock: 1.4, hit: new Set(), face: d });
   hero.ghostT = 0;
   sfx.dodge();
@@ -2397,7 +2398,7 @@ function useSkill(i) {
   if (S.maxStage < sk.unlock && !devOn('skills') && !duelSkillMode()) { toast(`${skillBase(sk).name}: 스테이지 ${sk.unlock}에 도달하면 해금돼요`, '#8a82a6'); sfx.error(); return; }
   if (hero.cds[sk.key] > 0) return;
   hero.cds[sk.key] = devOn('nocd') ? 0.2 : sk.cd * setCdMul();
-  tutFlags.skill = 1;
+  tutFlags.skill = 1; qEv('skill');
   sfx.skill();
   const w = weaponType(), lv = skillLv(sk.key);
   if (lv) floaters.push({ x: heroCx(), y: hero.y - 22, text: skillName(sk) + '!', color: lv >= 3 ? '#e86bff' : lv >= 2 ? '#fff4c2' : '#ffd86b', size: 10, life: 0.8, max: 0.8 });
@@ -2767,6 +2768,7 @@ const TOWN_SPOTS = [
   { key: 'paladin', x: 344, name: '성기사', label: '동료 강화', ov: { y: '#e8e6f0', g: '#9aa8c0', G: '#566c86' }, need: 'paladinFreed' },
   { key: 'museum',  x: 420, name: '박물관장', label: '도감', ov: { y: '#c8a878', g: '#6b4422', G: '#3a2a1a' }, need: 'museumFreed' },
   { key: 'arcane',  x: 498, name: '비전술사', label: '패시브 스킬', ov: { y: '#b25df0', g: '#29366f', G: '#1a1c2c' }, need: () => S.maxStage > 30 || Object.keys((S.passive && S.passive.own) || {}).length > 0 },
+  { key: 'board',   x: 541, name: '의뢰 게시판', label: '오늘의 의뢰', ov: {}, need: () => S.maxStage >= 3 },   // v0.49
   { key: 'tower',   x: 584, name: '차원술사', label: '차원의 탑', ov: { y: '#3ff0e0', g: '#3b5dc9', G: '#29366f' }, need: () => S.maxStage > TOWER_OPEN || S.tower.runs > 0 },
   { key: 'santa',   x: 684, name: '산타', label: '🎄 크리스마스 선물', spr: 'santa', ov: { r: '#c0392b', w: '#f4f4f4', b: '#1a1c2c' }, need: () => isXmasEvent() },   // v0.39 크리스마스 이벤트
 ];
@@ -2779,8 +2781,14 @@ function interact() {
   if (scene === 'field') { useEv(); return; }
   const s = nearSpot();
   if (!s) return;
-  sfx.talk();
   tutFlags.talk = 1;
+  if (questTalk(s.key)) return;   // v0.49: 할 얘기가 있으면 대화부터
+  openSpot(s);
+}
+function openSpot(s) {
+  if (!s) return;
+  sfx.talk();
+  if (s.key === 'board') { switchTab('quest'); uiDirty = true; return; }
   if (typeof guideFirstVisit === 'function') guideFirstVisit(s.key);   // v0.29: 처음 만나면 소개 카드
   if (s.key === 'smith') tutTip('smith');
   if (s.key === 'santa') { claimSanta(); return; }
@@ -2914,7 +2922,7 @@ function update(dt) {
   }
   if (world.trial && !world.trial.done && !hero.dead) { world.trial.t -= dt; if (world.trial.t <= 0) { toast('시간 초과!', '#ff5a5a'); sfx.error(); enterTown(); } }
   if (world.sanct) { world.sanct.t -= dt; if (Math.abs(heroCx() - world.sanct.x) < 36 && !hero.dead) hero.hp = Math.min(stats.hp, hero.hp + stats.hp * 0.04 * dt); if (world.sanct.t <= 0) world.sanct = null; }
-  achT -= dt; if (achT <= 0) { achT = 1; checkAch(); codexScan(); }
+  achT -= dt; if (achT <= 0) { achT = 1; checkAch(); codexScan(); qTick(); }
   updateAccess();
   checkPortal();
   updateAmbient(dt);
@@ -3555,6 +3563,7 @@ function draw() {
   drawCage(); drawEvents();
   if (scene === 'town' || scene === 'title') {
     for (const s of townSpots()) {
+      if (s.key === 'board') { drawBoard(s); text(s.name, s.x + 16, GROUND - 47, '#ffffff', 7, 'center'); continue; }
       shadow(s.x + 16, 20, GROUND);
       const wob = Math.round(Math.sin(T * 2 + s.x) * 0.6);
       const im = s.img && typeof NPC_IMAGES !== 'undefined' && NPC_IMAGES[s.img];
@@ -3572,7 +3581,7 @@ function draw() {
       }
       text(s.name, s.x + 16, GROUND - 46, access[s.key] ? '#ffe14d' : '#ffffff', 8, 'center');
     }
-    drawTalkBubble();
+    drawTalkBubble(); drawQuestMarks();
   }
   drawTutArrow();
   drawLevelExtras();
@@ -3665,7 +3674,7 @@ function nextObjective() {
   if (S.bestEnh === 0) return scene === 'town' ? '대장장이에게 가서 무기를 강화해보세요 — 첫 강화는 무료!' : '마을로 돌아가 무기를 강화해보세요 (첫 강화 무료)';
   if (!S.trainerFreed) return caged('trainer') ? '갇힌 훈련 교관을 구출하세요!' : `훈련 교관을 구출하면 클래스 변경이 열려요 (${TRAINER_STAGE}스테이지)`;
   if (!S.museumFreed) return caged('museum') ? '갇힌 박물관장을 구출하세요!' : `박물관장을 구출하면 도감이 열려요 (${MUSEUM_STAGE}스테이지)`;
-  return null;
+  return questTrack();
 }
 function drawObjective() {
   let o; try { o = nextObjective(); } catch (e) { o = null; }
@@ -3916,7 +3925,7 @@ function synthesize(group, silent = false, force = false) {
   const res = genItem(first.tier, first.rarity + 1, first.slot, first.wtype);
   res.lvl = Math.floor(maxLvl / 2);
   if (wasEquipped) S.eq[res.slot] = res; else S.inv.push(res);
-  S.synths++;
+  S.synths++; qEv('synth');
   log(`합성 성공! <span style="color:${RARITIES[res.rarity].color}">${fullName(res)}</span>${wasEquipped ? ' (자동 장착)' : ''}`, 'great');
   if (!silent) { sfx.synth(); toast(`합성 성공! ${fullName(res)}`, RARITIES[res.rarity].color); }
   if (res.rarity === MYTH) { flashT = 0.8; sfx.myth(); toast(`신화 등급 탄생! ${fullName(res)}`, '#ff4d9d'); }
@@ -4041,7 +4050,7 @@ function doEnhance() {
     S.gold -= cost;
     for (const [k, n] of rq.need) S.items[k] -= n;
   }
-  btn.dataset.busy = '1'; btn.disabled = true;
+  btn.dataset.busy = '1'; btn.disabled = true; qEv('enh');
   $('enh-icon').classList.add('forging');
   sfx.anvil(); setTimeout(sfx.anvil, 150); setTimeout(sfx.anvil, 300);
   setTimeout(() => {
@@ -4410,7 +4419,7 @@ function uiFlush(now) {
 const TAB_RENDER = {
   bag: () => { renderEquip(); renderBag(); renderDetail(); renderItems(); },
   synth: () => { renderSynth(); renderAnvil(); }, enhance: () => renderEnhance(), awaken: () => renderAwaken(),
-  shop: () => renderShop(), ach: () => renderAch(), stats: () => renderStats(), log: () => renderLog(),
+  shop: () => renderShop(), ach: () => renderAch(), quest: () => renderQuests(), stats: () => renderStats(), log: () => renderLog(),
 };
 function renderActiveTab() {
   const b = document.querySelector('.tab-btn.active'), f = b && TAB_RENDER[b.dataset.tab];
@@ -4423,7 +4432,7 @@ function renderUI() {
   renderEquip(); renderBag(); renderDetail();
   renderSynth(); renderEnhance(); renderShop();
   renderStats(); renderLog(); renderSkillbar(); renderDev();
-  renderItems(); renderAnvil(); renderAwaken(); renderEnchant(); renderAch(); renderSmithTabs();
+  renderItems(); renderAnvil(); renderAwaken(); renderEnchant(); renderAch(); renderQuests(); renderSmithTabs();
   lastGold = -1;
 }
 // v0.39 온보딩: 대장장이 구출 전엔 강화·합성·각성 탭 숨김
@@ -4675,7 +4684,7 @@ function doEnchant(k) {
   if (S.items[E.stone] < need) { toast(`${ITEM_DEFS[E.stone].name}이(가) 부족해요!`, '#ff5a5a'); sfx.error(); return; }
   if (S.gold < gold) { toast('골드가 부족해요!', '#ff5a5a'); sfx.error(); return; }
   S.items[E.stone] -= need; S.gold -= gold;
-  it.ench = { k, lv };
+  it.ench = { k, lv }; qEv('ench');
   sfx.awaken();
   toast(`${itemName(it)}에 ${E.name} ${lv}단계 인챈트!`, E.color);
   log(`<span style="color:${E.color}">${E.name} ${lv}단계</span> 인챈트: ${fullName(it)}`, 'good');
@@ -5758,7 +5767,7 @@ function towerStart() {
   };
   closeDrawer(); S.inv = [];
   S.eq = { weapon: towerGearItem('weapon', 0, 0) }; S.lv = TOWER_LV; S.skillLv = { smash: 0, wave: 0, spin: 0, heal: 0 }; S.maxStage = 1; S.trainAtk = 0; S.trainHp = 0; S.items.potion = 2; S.auto.on = false;
-  S.tower.runs++;
+  S.tower.runs++; qEv('tower');
   recalc(); hero.hp = stats.hp;
   sfx.portal();
   towerFloor(1);

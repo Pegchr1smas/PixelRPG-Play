@@ -58,7 +58,7 @@ function rushKill(m) {
   for (const o of world.mons) if (o.minion && !o.dead) { o.dead = true; o.deadT = 0; }
   world.eprojs = []; world.hazards = [];
   burst(m.x + m.w / 2, m.y + m.h / 2, 30, '#ffe14d'); shake = 0.5; sfx.kill(); sfx.clear && sfx.clear();
-  S.stat.boss++;
+  S.stat.boss++; qEv('boss');
   // v0.36: 히든 보스 처치 → 비밀 스테이지 완전 클리어
   if (m.hiddenBoss) { rushHiddenClear(R); return; }
   R.beaten++; R.i++;

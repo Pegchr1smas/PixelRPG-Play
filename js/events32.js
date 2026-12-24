@@ -42,7 +42,7 @@ let _tea = null; const evTeaURL = () => _tea || (_tea = evSpr('tea', 28, 28, d =
 function buyEv(i) {
   const e = evCur, w = e && e.ware[i]; if (!w || w.sold || S.gold < w.price || scene !== 'field') { sfx.error(); return; }
   if (w.k !== 'box' && ITEM_DEFS[w.k].max && (S.items[w.k] || 0) + w.n > ITEM_DEFS[w.k].max) { toast('더 들 수 없어요', '#ffcd75'); sfx.error(); return; }
-  S.gold -= w.price; w.sold = true; sfx.chest(); if (w.k === 'box') { dropItem(genItem(rollTier(S.stage), rollRarity(2, 2)), e.x, GROUND - 30); toast('보따리에서 장비가 나왔어요!', '#ffe14d'); } else { addItem(w.k, w.n); toast(`${ITEM_DEFS[w.k].name} ×${w.n} 샀어요`, '#a7f070'); } uiDirty = true; saveState(); renderEvShop();
+  S.gold -= w.price; w.sold = true; qEv('wander'); sfx.chest(); if (w.k === 'box') { dropItem(genItem(rollTier(S.stage), rollRarity(2, 2)), e.x, GROUND - 30); toast('보따리에서 장비가 나왔어요!', '#ffe14d'); } else { addItem(w.k, w.n); toast(`${ITEM_DEFS[w.k].name} ×${w.n} 샀어요`, '#a7f070'); } uiDirty = true; saveState(); renderEvShop();
 }
 $('ev-modal').addEventListener('click', e => { if (performance.now() - evAt < 400) return; const b = e.target.closest('[data-ev]'); if (b) { buyEv(+b.dataset.ev); return; } if (e.target.closest('[data-evtea]') && evCur && !evCur.tea) { evCur.tea = 1; hero.hp = Math.min(stats.hp, hero.hp + stats.hp * 0.4); sfx.levelup && sfx.levelup(); renderEvShop(); return; } if (e.target === $('ev-modal') || e.target.closest('[data-evclose]')) closeEv(); });
 // ---------- 보물방 ----------
@@ -52,7 +52,7 @@ const VAULTS = [
   { name: '용수철 금고', plats: [[60, 84, 60], [170, 58, 76], [300, 84, 60], [180, 92, 56]], top: [208, 92], ch: [[90, 84], [330, 84], [430, 0]], spikes: [], springs: [130, 280] },
 ];
 function enterVault(e) {
-  e.used = true; const D = pick(VAULTS), w = 470, keep = {}; for (const k of ['mons', 'drops', 'coins', 'projs', 'eprojs', 'hazards', 'pfx', 'rain', 'pillars', 'kills', 'total', 'cleared', 'bossDead', 'hasBoss']) keep[k] = world[k];
+  e.used = true; qEv('vault'); const D = pick(VAULTS), w = 470, keep = {}; for (const k of ['mons', 'drops', 'coins', 'projs', 'eprojs', 'hazards', 'pfx', 'rain', 'pillars', 'kills', 'total', 'cleared', 'bossDead', 'hasBoss']) keep[k] = world[k];
   VLT = { level, keep, x: e.x }; for (const k in keep) world[k] = Array.isArray(keep[k]) ? [] : typeof keep[k] === 'number' ? 0 : false;
   const kinds = [Math.random() < 0.45 ? 'gold' : 'iron', Math.random() < 0.16 && S.stage > 10 ? 'mimic' : 'wood', pick(['gem', 'potion', 'iron']), pick(['wood', 'gem', 'potion'])], mk = (x, h, k) => ({ x: Math.round(x - 6), y: GROUND - h - 10, w: 12, h: 10, opened: false, kind: k, hp: 0, shk: 0 }), coins = [], v = evG() * 0.45, C = (x, y) => coins.push({ x, y, v, o: Math.random() * 6 });
   for (const [x, h, pw] of D.plats) for (let i = 0; i < Math.floor(pw / 16); i++) C(x + 9 + i * 16, GROUND - h - 12); for (let i = 0; i < 6; i++) C(370 + i * 14, GROUND - 12 - Math.sin(i / 5 * 3.14) * 26); for (let i = 0; i < 4; i++) C(D.top[0] - 21 + i * 14, GROUND - D.top[1] - 30);
@@ -69,12 +69,12 @@ function updateEvents(dt) {
   if (evOpen()) { hero.inv = Math.max(hero.inv, 0.2); if (!evCur || Math.abs(evCur.x - heroCx()) > 60) closeEv(); }
   const V = level.vault; if (!V || hero.dead) return; V.t -= dt;
   for (const c of V.coins) if (!c.got && Math.abs(c.x - heroCx()) < 13 && Math.abs(c.y - (hero.y + 14)) < 19) { c.got = 1; V.got++; S.gold += c.v; (sfx.coin || sfx.hit)(); if (!gfx.low) for (let i = 0; i < 3; i++) parts.push({ x: c.x, y: c.y, vx: rand(-30, 30), vy: rand(-50, -10), g: 90, life: 0.4, max: 0.4, color: '#ffe14d', size: 1 }); uiDirty = true; }
-  if (!V.end && V.got === V.n && level.chests.every(c => c.opened)) { V.end = 1; V.t = Math.min(V.t, 2.6); const k = S.stage >= SHARD_STAGE ? 'shard' : 'potion'; addItem(k, 3); sfx.fanfare(); banner = { text: '싹쓸이!', sub: `보너스 ${ITEM_DEFS[k].name} ×3`, life: 2, max: 2, color: '#ffe14d' }; }
+  if (!V.end && V.got === V.n && level.chests.every(c => c.opened)) { V.end = 1; qEv('sweep'); V.t = Math.min(V.t, 2.6); const k = S.stage >= SHARD_STAGE ? 'shard' : 'potion'; addItem(k, 3); sfx.fanfare(); banner = { text: '싹쓸이!', sub: `보너스 ${ITEM_DEFS[k].name} ×3`, life: 2, max: 2, color: '#ffe14d' }; }
   if (V.t <= 0) leaveVault(V.end ? '보물방을 싹 비웠어요' : '문이 닫혀요! 밖으로 나왔어요');
 }
 // ---------- 갈림길 ----------
 function evOnClear() {   // 필드를 깼을 때
-  if (scene !== 'field' || level.vault) return; if (level.rough) { const x = heroCx(); dropItem(genItem(rollTier(S.stage), rollRarity(3, 2)), x, hero.y); dropMat(S.stage >= 40 ? 'crystal' : S.stage >= SHARD_STAGE ? 'shard' : 'potion', x, hero.y, randi(2, 4)); if (S.stage >= 10 && Math.random() < 0.12) dropMat(S.stage >= 55 ? 'awk2' : 'awk1', x, hero.y, 1); log('<b style="color:#ff8a7a">험한 길</b>을 돌파했어요! 보상을 받았어요', 'great'); toast('험한 길 돌파! 보상이 떨어졌어요', '#ff9f5a'); }
+  if (scene !== 'field' || level.vault) return; if (level.rough) { qEv('rough'); const x = heroCx(); dropItem(genItem(rollTier(S.stage), rollRarity(3, 2)), x, hero.y); dropMat(S.stage >= 40 ? 'crystal' : S.stage >= SHARD_STAGE ? 'shard' : 'potion', x, hero.y, randi(2, 4)); if (S.stage >= 10 && Math.random() < 0.12) dropMat(S.stage >= 55 ? 'awk2' : 'awk1', x, hero.y, 1); log('<b style="color:#ff8a7a">험한 길</b>을 돌파했어요! 보상을 받았어요', 'great'); toast('험한 길 돌파! 보상이 떨어졌어요', '#ff9f5a'); }
   if (EN.on || !evAlone() || S.stage < FORK_MIN_STAGE || isBossStage(S.stage) || S.stage + 1 > Math.min(S.maxStage, 100) || isBossStage(S.stage + 1) || Math.random() > 0.5) return; const x = level.portalX - 78; if (level.pits.some(p => x > p[0] - 24 && x < p[1] + 24) || level.spikes.some(s => x > s.x - 24 && x < s.x + s.w + 24)) return; level.fork = { x }; level.deco = level.deco.filter(d => Math.abs(d.x + 5 - x) > 34);
 }
 function roughMon(m) { m.maxHp *= 1.6; m.hp = m.maxHp; m.atk *= 1.25; m.gold *= 2; m.rough = true; }
