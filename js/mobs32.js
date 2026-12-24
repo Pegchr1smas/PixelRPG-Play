@@ -109,7 +109,8 @@ function drawMobHD(m, flashing, alpha, sq) {
   ctx.save(); ctx.globalAlpha *= alpha * (m.fade != null ? m.fade : 1); ctx.translate(Math.round(cx + tr), Math.round(by)); ctx.rotate(tilt); ctx.scale((m.face < 0 ? -1 : 1) * sx, sy);
   if (m.hard && !m.dead) { ctx.globalAlpha *= 0.8; const g = colorSprite(cv, '#ff2a3c'); for (const [a, b] of [[-1, 0], [1, 0], [0, -1]]) ctx.drawImage(g, -HD_X * s + a, -41 * s + b, HD_W * s, HD_H * s); ctx.globalAlpha /= 0.8; }
   if (m.mini && !m.dead) { const g = colorSprite(cv, '#ff9f2a'); for (const [a, b] of [[-2, 0], [2, 0], [0, -2]]) ctx.drawImage(g, -HD_X * s + a, -41 * s + b, HD_W * s, HD_H * s); }
-  const im = flashing ? flashSprite(cv) : cv; ctx.drawImage(im, -HD_X * s, -41 * s, HD_W * s, HD_H * s);
+  const soft = flashing && m.tele > 0 && !(m.flash > 0) && !m.dead, im = flashing && !soft ? flashSprite(cv) : cv; ctx.drawImage(im, -HD_X * s, -41 * s, HD_W * s, HD_H * s);
+  if (soft) { ctx.globalAlpha *= 0.45; ctx.drawImage(flashSprite(cv), -HD_X * s, -41 * s, HD_W * s, HD_H * s); ctx.globalAlpha /= 0.45; }
   for (const [on, c, a] of [[m.slowT > 0, '#73eff7', 0.35], [m.pois, '#7fd34a', 0.25], [m.healGlow > 0, '#a8ff8a', 0.4]]) if (on && !m.dead) { ctx.globalAlpha *= a; ctx.drawImage(colorSprite(cv, c), -HD_X * s, -41 * s, HD_W * s, HD_H * s); ctx.globalAlpha /= a; }
   ctx.restore();
   return true;

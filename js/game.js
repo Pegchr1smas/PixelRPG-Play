@@ -210,6 +210,7 @@ const Sound = (() => {
     skill() { tone(180, 0.25, 'sawtooth', 0.18, 3); noise(0.2, 0.2, 900); },
     special() { tone(120, 0.5, 'sawtooth', 0.22, 6); noise(0.4, 0.3, 600); arp([784, 1047, 1568], 0.06, 'triangle', 0.15, 0.2); },
     thunder() { noise(0.5, 0.45, 400); tone(80, 0.4, 'sawtooth', 0.25, 0.5); },
+    gust() { noise(1.1, 0.16, 700); noise(0.9, 0.1, 1500, 0.3); },
     heal() { arp([523, 659, 784, 1047], 0.08, 'triangle', 0.2, 0.15); },
     chest() { arp([392, 523, 659, 784, 1047], 0.05, 'square', 0.14, 0.12); },
     talk() { arp([660, 880], 0.07, 'square', 0.12, 0.08); },
@@ -532,7 +533,7 @@ function hopOk(a, b) {   // a: 지금 발판(null = 땅), b: 다음 발판
   return Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)) <= Math.min(HOP_GAP, air * 95 * AUTO_MOVE * 0.85);
 }
 function autoNextHop(goal) {   // 목표 발판에서 거꾸로 찾아서, 지금 자리에서 밟을 다음 발판을 돌려줘요
-  const from = hero.plat || null, plats = level.plats.filter(p => !p.mv && !p.gone);
+  const from = hero.plat && !hero.plat.plank ? hero.plat : null, plats = level.plats.filter(p => !p.mv && !p.gone && !p.el && !p.ph && !p.plank);
   if (from === goal || !plats.includes(goal)) return null;
   const seen = new Set([goal]); let q = [goal];
   while (q.length) {
@@ -669,113 +670,11 @@ const isBossStage = s => s % BOSS_EVERY === 0 && s <= 100;   // v0.24: 101~ 무�
 const heroCx = () => hero.x + hero.w / 2;
 
 // ===================== 맵 만들기 =====================
-// 스테이지 번호로 정해지는 랜덤이라, 같은 스테이지는 늘 같은 모양이에요
-// 지역마다 자주 나오는 구간 (가중치)
-function segWeights(ri, stage) {
-  const w = { pit: 18, spike: 16, stairs: 22, open: 14, islands: 8, moving: 6, crumble: 4, spring: 6, twolayer: 8 };
-  const name = REGIONS[ri].name;
-  if (/동굴|심해/.test(name)) { w.stairs += 14; w.twolayer += 8; }
-  if (/천공|별빛|빛의 회랑/.test(name)) { w.islands += 14; w.moving += 12; w.spring += 4; }
-  if (/화산|불타는|혼돈|세계의 끝/.test(name)) { w.crumble += 12; w.spike += 6; }
-  if (/숲|정원|버섯/.test(name)) { w.stairs += 10; w.spring += 4; }
-  if (/태엽|차원|성채/.test(name)) { w.moving += 10; w.crumble += 4; }
-  // 스테이지가 높을수록 어려운 구간이 자주 나와요
-  const hard = Math.min(1, stage / 60);
-  w.crumble *= 0.4 + hard * 1.2; w.moving *= 0.5 + hard; w.islands *= 0.6 + hard * 0.8;
-  if (stage < 4) { w.crumble = 0; w.moving = 0; w.islands *= 0.3; }
-  if (stage > 90) { w.pit = 3; w.islands *= 0.4; }   // v0.22: 후반은 구덩이가 거의 없어요
-  return w;
-}
-function genLevel(stage) {
-  const rng = mulberry32(stage * 7919 + 13);
-  const LW = levelWidth(stage);
-  const ground = [], pits = [], plats = [], spikes = [], chests = [], deco = [], spawnPts = [], springs = [];
-  const endZone = LW - 300;
-  const pitMax = 30 + Math.min(18, stage);
-  const W8 = segWeights(regionIndex(stage), stage);
-  const pickSeg = () => { const tot = Object.values(W8).reduce((a, b) => a + b, 0); let r = rng() * tot; for (const k in W8) { r -= W8[k]; if (r < 0) return k; } return 'open'; };
-  let gStart = 0, x = 220, lastPit = 0, last = '';
-  const pit = (x0, pw) => { ground.push([gStart, x0]); pits.push([x0, x0 + pw]); lastPit = x0 + pw; gStart = x0 + pw; };
-  while (x < endZone) {
-    let k = pickSeg();
-    if (k === last && rng() < 0.7) k = pickSeg();          // 같은 구간이 연달아 나오지 않게
-    if ((k === 'pit' || k === 'islands' || k === 'moving') && x - lastPit < 140) k = 'open';
-    if (k === 'pit') {
-      // 구덩이 (넓으면 가운데 발판)
-      const pw = Math.round(24 + rng() * (pitMax - 24));
-      pit(x, pw);
-      if (pw > 40 || rng() < 0.3) plats.push({ x: Math.round(x + pw / 2 - 18), y: GROUND - 40, w: 36 });
-      x += pw + 70 + rng() * 50;
-    } else if (k === 'spike') {
-      // 가시 함정 (가끔 위로 피해 갈 발판)
-      const sw = 16 + Math.floor(rng() * 3) * 8;
-      spikes.push({ x: Math.round(x), w: sw });
-      if (rng() < 0.5) plats.push({ x: Math.round(x - 10), y: GROUND - 42, w: sw + 20 });
-      x += sw + 70 + rng() * 50;
-    } else if (k === 'stairs') {
-      // 계단식 발판 + 보물 상자
-      const n = 2 + Math.floor(rng() * 3);
-      let px = x, py = GROUND - 30, lp = null;
-      for (let i = 0; i < n; i++) {
-        const pw = Math.round(38 + rng() * 26);
-        lp = { x: Math.round(px), y: py, w: pw };
-        plats.push(lp);
-        if (rng() < 0.4) spawnPts.push({ x: px + pw / 2, plat: lp });
-        px += pw + 14 + rng() * 18;
-        py = clamp(py - 28, GROUND - 112, GROUND - 30);
-      }
-      { rng(); const ck = mkChest(lp.x + lp.w / 2, lp.y, rng, stage); if (Math.random() < 0.6) chests.push(ck); }
-      x = px + 30;
-    } else if (k === 'islands') {
-      // 넓은 구덩이 위 공중 섬 징검다리
-      const n = 2 + Math.floor(rng() * 2), gap = 30 + Math.floor(rng() * 8), pw = n * (22 + gap) + gap;
-      pit(x, pw);
-      for (let i = 0; i < n; i++) plats.push({ x: Math.round(x + gap + i * (22 + gap)), y: GROUND - 22 - (i % 2) * 14, w: 22 });
-      x += pw + 70 + rng() * 40;
-    } else if (k === 'moving') {
-      // 움직이는 발판을 타고 건너기
-      const pw = 84 + Math.floor(rng() * 30);
-      pit(x, pw);
-      plats.push({ x: x + 6, y: GROUND - 24, w: 34, mv: { a: x + 6, b: x + pw - 40, sp: 34 + rng() * 14, dir: 1 } });
-      x += pw + 70 + rng() * 40;
-    } else if (k === 'crumble') {
-      // 가시 골짜기 위 무너지는 발판
-      const sw = 48 + Math.floor(rng() * 3) * 8;
-      spikes.push({ x: Math.round(x), w: sw });
-      const n = Math.ceil(sw / 26) + 1;
-      for (let i = 0; i < n; i++) plats.push({ x: Math.round(x - 10 + i * (sw + 20 - 24) / (n - 1)), y: GROUND - 28, w: 24, crumble: true, ct: 0 });
-      x += sw + 70 + rng() * 40;
-    } else if (k === 'spring') {
-      // 점프대 → 높은 발판 (상자 확정)
-      springs.push({ x: Math.round(x), t: 0 });
-      const hp = { x: Math.round(x + 22), y: GROUND - 112, w: 54 };
-      plats.push(hp);
-      { const ck = mkChest(hp.x + hp.w / 2, hp.y, rng, stage); if (Math.random() < 0.85) chests.push(ck); }
-      x += 110 + rng() * 40;
-    } else if (k === 'twolayer') {
-      // 위쪽 긴 발판 길 (상자) + 아래쪽 몬스터
-      const len = 120 + Math.floor(rng() * 70);
-      const up = { x: Math.round(x), y: GROUND - 42, w: len };   // v0.40: 52는 점프(46)로 못 올라가는 높이였어요
-      plats.push(up);
-      { rng(); const ck = mkChest(up.x + up.w - 20, up.y, rng, stage); if (Math.random() < 0.7) chests.push(ck); }
-      spawnPts.push({ x: x + len * 0.3, plat: null }, { x: x + len * 0.7, plat: null });
-      x += len + 60 + rng() * 40;
-    } else {
-      spawnPts.push({ x: x + 40, plat: null });
-      x += 110 + rng() * 50;
-    }
-    last = k;
-  }
-  ground.push([gStart, LW]);
-  for (let i = 0; i < LW / 40; i++) {
-    const dx = Math.round(rng() * LW);
-    if (!pits.some(p => dx > p[0] - 12 && dx < p[1] + 12) && !spikes.some(s => dx > s.x - 12 && dx < s.x + s.w + 12) && !springs.some(s => Math.abs(dx - s.x) < 20)) deco.push({ x: dx, k: Math.floor(rng() * 3) });
-  }
-  return { w: LW, ground, pits, plats, spikes, chests, deco, spawnPts, springs, endZone, portalX: LW - 28 };
-}
+// 맵 모양은 js/world32.js 의 genLevel 이 만들어요
 // 움직이는 발판 · 무너지는 발판 · 점프대
 function updateLevelExtras(dt) {
   if (!level.plats) return;
+  updateWorldEnv(dt);
   for (const p of level.plats) {
     if (p.mv) {
       const old = p.x;
@@ -784,7 +683,7 @@ function updateLevelExtras(dt) {
       if (hero.plat === p && hero.onGround) hero.x += p.x - old;
       if (ally && ally.plat === p && ally.onGround) ally.x += p.x - old;
     }
-    if (p.crumble) {
+    if (p.crumble && !p.ph) {
       if (p.gone) { p.rt -= dt; if (p.rt <= 0) { p.gone = false; p.ct = 0; } continue; }
       if (hero.plat === p && hero.onGround) p.ct += dt;
       else if (p.ct > 0 && p.ct < 0.35) p.ct = Math.max(0, p.ct - dt);
@@ -800,6 +699,7 @@ function updateLevelExtras(dt) {
   }
 }
 function drawLevelExtras() {
+  if (scene === 'field') drawWorldFx();
   for (const sp of level.springs || []) {
     if (sp.x > cam + W || sp.x < cam - 20) continue;
     if (!isRetro()) { drawSpringHD(sp, regionIndex(S.stage)); continue; }
@@ -824,7 +724,8 @@ const solidGroundAt = x => level.ground.some(([a, b]) => x >= a + 10 && x <= b -
 // ===================== 물리 =====================
 function physStep(e, dt, ignorePlats = false) {
   const prevBottom = e.y + e.h;
-  e.vy = Math.min(e.vy + GRAV * dt, 420);
+  const gm = e === hero && scene === 'field' && level.grav && !autoActive() ? level.grav : 1;   // v0.44: 물속·별빛에서는 천천히 떨어져요
+  e.vy = Math.min(e.vy + GRAV * gm * dt, gm < 1 ? 420 * gm : 420);
   e.y += e.vy * dt;
   e.onGround = false;
   if (e.vy < 0) return;
@@ -1437,6 +1338,7 @@ function elementMul(k) {
 }
 function applyElement(m, dmg, mult) {
   const { k, v } = stats.wench;
+  enchHitFx(m, k);
   const wm = elementMul(k);
   if (wm !== 1 && (m.weakT || 0) <= 0) {
     m.weakT = 1.5;
@@ -2316,13 +2218,13 @@ function updateHero(dt) {
   if (ctl.run && mv && hero.st <= 1 && hero.stFlash <= 0) hero.stFlash = 0.4;
   if (hero.running) useStamina(RUN_COST * dt);
   if (hero.running && hero.onGround && Math.random() < dt * 14) parts.push({ x: heroCx() - hero.face * 6, y: hero.y + hero.h - 2, vx: -hero.face * rand(10, 30), vy: rand(-20, -5), g: 60, life: 0.3, max: 0.3, color: '#c8b89a', size: 2 });
-  const speed = (hero.swing > 0 ? 60 : hero.running ? 95 * RUN_MULT : 95) * moveMul() * (autoActive() ? AUTO_MOVE : 1);
+  const speed = (hero.swing > 0 ? 60 : hero.running ? 95 * RUN_MULT : 95) * moveMul() * (autoActive() ? AUTO_MOVE : 1) * zoneMul();
   if (ctl.jump && hero.onGround) {
-    if (ctl.down && hero.plat) hero.dropT = 0.25;   // ↓ + 점프: 발판 아래로
-    else { hero.vy = -255; hero.onGround = false; sfx.jump(); tutFlags.jump = 1; hero.dj = false; }
+    if (ctl.down && hero.plat && !hero.plat.plank) hero.dropT = 0.25;   // ↓ + 점프: 발판 아래로
+    else { hero.vy = -255 * zoneJump(); hero.onGround = false; sfx.jump(); tutFlags.jump = 1; hero.dj = false; }
   }
   else if (ctl.jump && !hero.onGround && TR && TR.augs.djump && !hero.dj && !hero.roll) { hero.dj = true; hero.vy = -240; sfx.jump(); burst(heroCx(), hero.y + 26, 6, '#3ff0e0'); }
-  if (ctl.down && hero.onGround && hero.plat && !ctl.jump) hero.dropT = 0.25;
+  if (ctl.down && hero.onGround && hero.plat && !hero.plat.plank && !ctl.jump) hero.dropT = 0.25;
   input.jump = false;
 
   // 회피 구르기: 짧게 무적, 그동안 공격 불가
@@ -2349,6 +2251,7 @@ function updateHero(dt) {
     hero.x += (mv * speed + hero.kx) * dt;
   }
   hero.kx *= Math.pow(0.004, dt);
+  if (scene === 'field') envHero(dt, mv);
   physStep(hero, dt, hero.dropT > 0);
   hero.x = clamp(hero.x, level.wall || 0, level.w - (level.wall || 0) - hero.w);
   hero.walkT = mv && hero.onGround ? hero.walkT + dt : 0;
@@ -2357,6 +2260,10 @@ function updateHero(dt) {
   // 구덩이 & 가시
   if (hero.y > H + 20) {
     sfx.fall();
+    if (autoActive()) {   // v0.44: 자동 사냥이 같은 구덩이에 자꾸 빠지면 건너편으로 옮겨 줘요
+      const pt = level.pits.find(([a, b]) => heroCx() > a - 12 && heroCx() < b + 12), F = hero.pitF && pt && hero.pitF.a === pt[0] && hero.pitF.lv === level ? hero.pitF : (hero.pitF = { a: pt ? pt[0] : -1, lv: level, n: 0 });
+      if (pt && ++F.n >= 3) { F.n = 0; hero.safeX = hero.safeX < pt[0] ? Math.min(level.w - 30, pt[1] + 16) : Math.max(4, pt[0] - 30); }
+    }
     hero.x = hero.safeX; hero.y = GROUND - hero.h - 30; hero.vy = 0; hero.kx = 0;
     if (!damageHero(Math.max(1, stats.hp * PIT_DAMAGE), hero.x + 99, '#ff9f5a')) { hero.inv = 1.2; floaters.push({ x: heroCx(), y: hero.y - 16, text: '구덩이에 빠졌어요!', color: '#ff9f5a', size: 9, life: 1.2, max: 1.2 }); }
     else log('구덩이에 빠져 쓰러졌습니다...', 'bad');
@@ -3005,6 +2912,7 @@ function update(dt) {
   for (const g of ghosts) g.life -= dt;
   ghosts = ghosts.filter(g => g.life > 0);
   for (const z of zaps) z.life -= dt;
+  if (enchHits.length) { for (const h of enchHits) h.t += dt; enchHits = enchHits.filter(h => h.t < 0.32); }
   zaps = zaps.filter(z => z.life > 0);
   for (const p of sparks) p.life -= dt;
   sparks = sparks.filter(p => p.life > 0);
@@ -3175,6 +3083,7 @@ function drawTerrain(reg, ri) {
   const volcano = reg.deco === 'volcano';
   for (const [a, b] of level.pits) {
     if (a > cam + W || b < cam) continue;
+    if (!isRetro()) { drawPitHD(a, b, reg, ri); continue; }
     ctx.fillStyle = volcano ? '#a8321e' : '#0b0a12';
     ctx.fillRect(a, GROUND, b - a, H - GROUND);
     if (volcano) {
@@ -3205,9 +3114,12 @@ function drawTerrain(reg, ri) {
       if ((Math.floor(T * 2) + x) % 7 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 2, GROUND - 9, 1, 1); }
     }
   }
+  drawWorldBack(reg, ri);
   for (const d of level.deco) if (d.x > cam - 20 && d.x < cam + W + 20) drawDeco(d, reg, ri);
   for (const p of level.plats) {
-    if (p.gone || p.x > cam + W || p.x + p.w < cam) continue;
+    if ((p.gone && !p.ph) || p.x > cam + W || p.x + p.w < cam) continue;
+    if (p.ph) { ctx.save(); ctx.globalAlpha = p.fadeA || 1; if (isRetro()) { ctx.fillStyle = '#fff2b8'; ctx.fillRect(p.x, p.y, p.w, 4); } else drawBlinkPlat(p); ctx.restore(); continue; }
+    if (p.plank) { drawPlank(p, ri); continue; }
     if (!isRetro()) { drawPlatHD(p, reg, ri); continue; }
     if (p.mv) {
       // 움직이는 발판: 금속판 + 화살표
@@ -3429,6 +3341,7 @@ function drawHero() {
     const a = (auraR >= TRANS ? 0.85 : auraR >= MYTH ? 0.7 : auraR >= 4 ? 0.55 : auraR >= 3 ? 0.42 : 0.3) + Math.sin(T * 4) * 0.12;
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawSpr(glow, hsx + ox, hsy + oy, 2, flip, a);
   }
+  if (!isRetro()) drawArmorEnch(false);
   drawSpr(hero.inv > 0.65 && !ultFx ? flashSprite(hs) : hs, hsx, hsy, 2, flip);
   drawCostume(hsx, hsy, flip);
   if (S.eq.helmet && S.eq.helmet.tier >= DIVINE_TIER) (hd ? drawHaloHD : drawHalo)(heroCx(), hsy, 1, infW);
@@ -3440,7 +3353,8 @@ function drawHero() {
   if (wl >= 20 && !hero.dead && Math.random() < (wl >= 25 ? 0.5 : 0.25)) parts.push({ x: heroCx() + hero.face * rand(4, 16), y: hero.y + rand(0, 20), vx: rand(-8, 8), vy: rand(-26, -10), g: 0, life: 0.5, max: 0.5, color: wl >= 25 ? pick(['#ffffff', '#fff4c2', '#ff9ff3']) : '#ff9ff3', size: wl >= 25 ? 2 : 1 });
   // 방어구 인챈트: 몸 주변에 은은한 빛
   const ae = SLOTS.filter(s => s.key !== 'weapon').map(s => S.eq[s.key]).find(x => x && x.ench);
-  if (ae && Math.random() < 0.12) parts.push({ x: heroCx() + rand(-9, 9), y: hero.y + rand(6, 28), vx: 0, vy: rand(-14, -6), g: 0, life: 0.6, max: 0.6, color: ENCHANTS[ae.ench.k].color, size: 1 });
+  if (ae && !isRetro()) drawArmorEnch(true);
+  else if (ae && Math.random() < 0.12) parts.push({ x: heroCx() + rand(-9, 9), y: hero.y + rand(6, 28), vx: 0, vy: rand(-14, -6), g: 0, life: 0.6, max: 0.6, color: ENCHANTS[ae.ench.k].color, size: 1 });
   // 반지 (희귀 이상): 몸 주위를 도는 보석
   const ring = S.eq.ring;
   if (ring && ring.rarity >= 2) {
@@ -3479,11 +3393,14 @@ function drawWeapon(hsx, hsy) {
     ctx.globalAlpha = 1;
   }
   const swFx = hw.k === 1 && !gfx.low;
+  const enFx = it.ench && !isRetro(), enL = hw.py * hk;
+  if (enFx) drawWeaponEnch(ctx, it, enL, false);
   if (swFx) drawSwordFx(ctx, it, hw.py - 4, 0, false);
   ctx.drawImage(hw.spr, x0, y0, dw, dh);
   if (swFx) drawSwordFx(ctx, it, hw.py - 4);
+  if (enFx) drawWeaponEnch(ctx, it, enL, true);
   ctx.restore();
-  if (it.ench && Math.random() < 0.1 + it.ench.lv * 0.1) {
+  if (it.ench && isRetro() && Math.random() < 0.1 + it.ench.lv * 0.1) {
     const L = rand(4, hw.py * hk), E = ENCHANTS[it.ench.k];
     const px = handX + ox * f + f * Math.sin(ang) * L, py = handY + oy - Math.cos(ang) * L;
     const vy = it.ench.k === 'poison' ? rand(10, 30) : it.ench.k === 'ice' ? rand(-8, 8) : rand(-30, -10);
@@ -3604,7 +3521,7 @@ function draw() {
   const reg = REGIONS[ri];
   if (scene === 'town' || scene === 'title') { ctx.drawImage(getTownSky(W, H, GROUND), 0, 0); if (isRetro()) ctx.drawImage(getTownStreet(TOWN_W, H, GROUND), -cam, 0); else { ctx.drawImage(town32(TOWN_W, H, GROUND).cv, -cam, 0); ctx.save(); ctx.translate(-cam, 0); drawTownLife(GROUND); ctx.restore(); } }
   else {
-    drawBackground(ctx, ri, cam, W, H, GROUND, T, gfx.low); drawInfVoid();   // v0.40: 하늘·구름·언덕·땅이 층마다 다른 속도로 (원근감)
+    drawBackground(ctx, ri, cam, W, H, GROUND, T, gfx.low); drawEnvSky(); drawInfVoid();   // v0.40: 하늘·구름·언덕·땅이 층마다 다른 속도로 (원근감)
   }
   for (const p of world.amb) { ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.amb === 'leaf' ? 2 : 1, p.amb === 'snow' ? 2 : 1); }
 
@@ -3679,6 +3596,7 @@ function draw() {
     }
     if (!m.boss && !m.dead && !m.dummy && m.hp < m.maxHp) bar(Math.round(cx - 12), Math.round(m.y - 7), 24, 2, m.hp / m.maxHp, '#e43b44');
   }
+  if (!isRetro()) { for (const m of world.mons) if ((m.burn || m.pois || m.slowT > 0) && m.x < cam + W + 30 && m.x + m.w > cam - 30) drawMobStatus(m); drawEnchHits(); }
   drawEnemyFx();
   drawPfx();
   drawSets();
@@ -3712,6 +3630,7 @@ function draw() {
   ctx.restore();
 
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  drawEnvFront();
   drawHUD();
 }
 
@@ -4908,6 +4827,10 @@ function renderDev() {
         <button data-dev="pot" class="small ghost">물약 가득</button><button data-dev="prot" class="small ghost">보호 주문서 +10</button><button data-dev="anvil" class="small ghost">마법 모루</button><button data-dev="free" class="small ghost">마법부여사 구출</button><button data-dev="freetown" class="small ghost">핵심 NPC 구출</button><button data-dev="bag" class="small ghost">가방 120칸</button></div>
         <div class="btns"><button data-dev="mats" class="small ghost">기본 재료 +50</button><button data-dev="mats2" class="small ghost">상위 재료 +50</button><button data-dev="mats3" class="small ghost">무한·최종 재료 +50</button><button data-dev="matsall" class="small">전체 재료 +50</button></div>
       </div>
+      <div class="dev-box"><h5>레벨 <small>지금 Lv.${S.lv}</small></h5>
+        <div class="btns"><button data-dev="lv1" class="small">레벨 +1</button><button data-dev="lv10" class="small ghost">+10</button><button data-dev="lvmax" class="small ghost">최대 Lv.${LEVEL_MAX}</button>
+        <input id="dv-lv" type="number" min="1" max="${LEVEL_MAX}" value="${S.lv}"><button data-dev="lvset" class="small ghost">이 레벨로 바꾸기</button></div>
+      </div>
       <div class="dev-box"><h5>스테이지</h5>
         <div class="btns"><input id="dv-stage" type="number" min="1" max="99" value="${S.stage}"><button data-dev="goto" class="small">해금 후 이동</button>
         <button data-dev="boss" class="small ghost">다음 보스 스테이지</button><button data-dev="clear" class="small ghost">지금 스테이지 클리어</button></div>
@@ -5027,6 +4950,11 @@ function devAction(act) {
       toast(`${RARITIES[rar].name} ${MATERIALS[tier].name} 풀세트 장착!`, RARITIES[rar].color);
       recalc(); hero.hp = stats.hp;
     }
+  }
+  else if (act === 'lv1' || act === 'lv10' || act === 'lvmax' || act === 'lvset') {
+    const to = clamp(act === 'lvset' ? num('dv-lv', 1, LEVEL_MAX) : act === 'lvmax' ? LEVEL_MAX : S.lv + (act === 'lv1' ? 1 : 10), 1, LEVEL_MAX), up = to > S.lv;
+    S.lv = to; S.xp = 0; recalc(); hero.hp = stats.hp;
+    if (up) { sfx.levelup(); banner = { text: 'LEVEL UP!', sub: `Lv.${S.lv}`, life: 1.8, max: 1.8, color: '#73eff7' }; } toast(`레벨을 ${S.lv}(으)로 바꿨어요`, '#73eff7');
   }
   else if (act === 'clearbag') { S.inv = []; selectedId = null; toast('가방을 비웠어요'); }
   else if (act === 'g1') S.gold += 1e4;

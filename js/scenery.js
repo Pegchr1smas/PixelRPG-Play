@@ -62,7 +62,7 @@ function getBgLayers(ri, W, H, GROUND) {
   if (reg.deco === 'moon' || (dark && reg.deco === 'cloud')) {
     for (let i = 0; i < 60; i++) { const x = Math.floor(rnd() * W), y = Math.floor(rnd() * 95), big = rnd() < 0.12; g.fillStyle = rnd() < 0.5 ? '#f4f4f4' : '#b8a0c8'; g.fillRect(x, y, 1, 1); if (big) { g.globalAlpha = 0.5; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); g.globalAlpha = 1; } }
   }
-  if (reg.deco === 'moon') { glowDisc(g, W, 258, 52, 30, '#ffd0e0', 0.35); g.fillStyle = '#ffd0e0'; disc(g, 258, 52, 13); g.fillStyle = '#e0a8c4'; disc(g, 262, 55, 3); disc(g, 253, 48, 2); g.fillRect(256, 58, 3, 2); }
+  if (reg.deco === 'moon' && !['rift', 'void', 'ash', 'star'].includes(RG_STYLE[ri])) { glowDisc(g, W, 258, 52, 30, '#ffd0e0', 0.35); g.fillStyle = '#ffd0e0'; disc(g, 258, 52, 13); g.fillStyle = '#e0a8c4'; disc(g, 262, 55, 3); disc(g, 253, 48, 2); g.fillRect(256, 58, 3, 2); }
   // 구름
   g = layer('cloud');
   const cc = { cloud: '#ffffff', snow: '#eaf2ff', sun: mixHex(reg.sky[2], '#ffffff', 0.45) }[reg.deco] || null;
@@ -93,6 +93,7 @@ function getBgLayers(ri, W, H, GROUND) {
     g.fillStyle = '#c8dcc8'; g.globalAlpha = 0.3; for (let y = G - 34; y < G; y++) for (let x = 0; x < W; x++) if ((Math.sin(y * 0.42) * 0.5 + Math.sin(x * TAU3 + y * 0.3) * 0.35) > bayer(x, y)) g.fillRect(x, y, 1, 1); g.globalAlpha = 1;
   }
   if (reg.deco === 'sun') for (let i = 0; i < 5; i++) { const x = Math.floor(20 + i * 62 + rnd() * 24), h = 12 + Math.floor(rnd() * 10); g.fillStyle = mixHex(reg.near, '#3f5a2a', 0.65); g.fillRect(x, G - h, 3, h); g.fillRect(x - 4, G - h + 5, 2, 5); g.fillRect(x - 4, G - h + 9, 4, 2); g.fillRect(x + 5, G - h + 3, 2, 5); g.fillRect(x + 3, G - h + 7, 4, 2); }
+  bgFeature(L, ri, W, H, G, reg, rnd);   // v0.44: 지역마다 다른 풍경
   // 땅
   groundStrip(layer('ground'), W, H, G, reg.ground, reg.groundDark, reg.dirt, rnd, !['crystal', 'sun', 'volcano', 'snow'].includes(reg.deco));
   _bgCache.set(key, L); return L;
@@ -118,11 +119,12 @@ function getTownSky(W, H, GROUND) {
   if (isRetro()) return retroTownSky(W, H, GROUND);
   if (_townSky) return _townSky;
   const cv = mkCanvas(W, H), g = cv.getContext('2d');
-  ditherSky(g, W, GROUND, ['#f79a86', '#ffc08e', '#ffe0ac', '#fff0c8']);
-  glowDisc(g, W, 60, 56, 40, '#fff6d8', 0.6); g.fillStyle = '#fff6d8'; disc(g, 60, 56, 13);
+  // v0.44: 맑고 파란 하늘
+  ditherSky(g, W, GROUND, ['#2f8ae8', '#56aef4', '#8fd2fa', '#d4f2ff']);
+  glowDisc(g, W, 262, 34, 34, '#fffbe0', 0.6); g.fillStyle = '#fff6c0'; disc(g, 262, 34, 11); g.fillStyle = '#ffffff'; disc(g, 260, 32, 7);
   const rnd = mulberry32(55);
-  for (let i = 0; i < 4; i++) puffCloud(g, W, 95 + i * 62 + Math.floor(rnd() * 20), 46 + Math.floor(rnd() * 26), 0.8 + rnd() * 0.5, '#fff4dc', '#ffd2a6');
-  ridge(g, W, GROUND, x => 54 + Math.sin(x * TAU2 + 1) * 9 + Math.sin(x * TAU5) * 5, '#dfae8e', '#f0c8a4', '#cf9a7c', 2);
-  ridge(g, W, GROUND, x => 36 + Math.sin(x * TAU3) * 7 + Math.sin(x * TAU9) * 2, '#bd8a6c', '#d2a282', '#a87658', 1);
+  for (let i = 0; i < 6; i++) puffCloud(g, W, 8 + i * 54 + Math.floor(rnd() * 16), 34 + Math.floor(rnd() * 44), 0.8 + rnd() * 0.8, '#ffffff', '#c4e2f8');
+  ridge(g, W, GROUND, x => 54 + Math.sin(x * TAU2 + 1) * 9 + Math.sin(x * TAU5) * 5, '#8cc4d8', '#b4e0e8', '#74aec8', 2);
+  ridge(g, W, GROUND, x => 36 + Math.sin(x * TAU3) * 7 + Math.sin(x * TAU9) * 2, '#5cb070', '#8ad68a', '#4a9660', 1);
   _townSky = cv; return cv;
 }
