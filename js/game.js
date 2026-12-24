@@ -3108,7 +3108,7 @@ function drawDropItem(d, i) {
   ctx.globalAlpha = 0.5;
   ctx.fillRect(Math.round(d.x - 1), Math.round(d.y + 13 + bob), 18, 3);
   ctx.globalAlpha = 1;
-  { const ic = itemIcon(d.it); drawSpr(ic, d.x, d.y + bob, 16 / ic.width); }   // v0.26.2: 24칸 검 아이콘도 같은 크기로
+  { const ic = itemIcon(d.it); if (ic.hd) { ctx.imageSmoothingEnabled = true; ctx.drawImage(ic, d.x - 3, d.y + bob - 5, 21.34, 21.34); ctx.imageSmoothingEnabled = false; } else drawSpr(ic, d.x, d.y + bob, 16 / ic.width); }   // v0.26.2: 24칸 검 아이콘도 같은 크기로
   if (d.onGround && d.it.rarity >= 1) text(itemName(d.it), Math.round(cx), Math.round(d.y - 12 - (i % 2) * 10 + bob), R.color, 8, 'center');
 }
 
@@ -3433,13 +3433,14 @@ function drawWeapon(hsx, hsy) {
     else if (w.style === 'thrust') { ang = Math.PI / 2; ox = Math.sin(p * Math.PI) * 16 - 4; oy = -10; }
     else { ox = -Math.sin(p * Math.PI) * 3; ang = 0; }
   } else if (w.style === 'shoot') ox = 2;
+  if (hw.k === 1 && hero.swing <= 0) { ang = 0.85; ox += 4; }   // v0.41: 큰 검은 앞으로 내밀어 들어서 얼굴을 가리지 않게
   if (hero.spin > 0) ang = T * 25;
   if (hero.dash) { ang = w.style === 'thrust' ? Math.PI / 2 : 1.4; oy = -8; }
   ctx.save();
   ctx.translate(Math.round(handX + ox * f), Math.round(handY + oy));
   ctx.scale(f, 1);
   ctx.rotate(ang);
-  const dw = hw.spr.width * 2, dh = hw.spr.height * 2, x0 = -hw.px * 2, y0 = -hw.py * 2;
+  const hk = hw.k || 2, dw = hw.spr.width * hk, dh = hw.spr.height * hk, x0 = -hw.px * hk, y0 = -hw.py * hk;
   if (it.rarity >= 3 || it.lvl >= 10 || it.tier >= DIVINE_TIER) {
     const gc = colorSprite(hw.spr, it.tier >= INFINITE_TIER ? '#b9a8ff' : it.tier >= DIVINE_TIER ? '#fff4c2' : it.lvl >= 10 && it.rarity < 3 ? '#ffe14d' : RARITIES[it.rarity].color);
     ctx.globalAlpha = (it.tier >= DIVINE_TIER ? 0.75 : 0.5) + Math.sin(T * 6) * 0.2;
@@ -3449,7 +3450,7 @@ function drawWeapon(hsx, hsy) {
   ctx.drawImage(hw.spr, x0, y0, dw, dh);
   ctx.restore();
   if (it.ench && Math.random() < 0.1 + it.ench.lv * 0.1) {
-    const L = rand(4, hw.py * 2), E = ENCHANTS[it.ench.k];
+    const L = rand(4, hw.py * hk), E = ENCHANTS[it.ench.k];
     const px = handX + ox * f + f * Math.sin(ang) * L, py = handY + oy - Math.cos(ang) * L;
     const vy = it.ench.k === 'poison' ? rand(10, 30) : it.ench.k === 'ice' ? rand(-8, 8) : rand(-30, -10);
     parts.push({ x: px, y: py, vx: rand(-6, 6), vy, g: 0, life: 0.4, max: 0.4, color: it.ench.k === 'bolt' && Math.random() < 0.5 ? '#ffffff' : E.color, size: it.ench.lv >= 3 ? 2 : 1 });
@@ -3770,7 +3771,7 @@ function drawHUD() {
     const pc = p.mat ? (ITEM_DEFS[p.mat].rainbow ? rainbow(0) : ITEM_DEFS[p.mat].color) : RARITIES[p.it.rarity].color;
     ctx.fillStyle = pc;
     ctx.fillRect(4, y - 1, 2, 14);
-    ctx.drawImage(p.mat ? itemDefIcon(p.mat) : itemIcon(p.it), 8, y - 1, 14, 14);
+    { const ic = p.mat ? itemDefIcon(p.mat) : itemIcon(p.it); ctx.imageSmoothingEnabled = !!ic.hd; ctx.drawImage(ic, 8, y - 1, 14, 14); ctx.imageSmoothingEnabled = false; }
     text(p.text, 25, y + 1, pc, 8);
     ctx.globalAlpha = 1;
   });

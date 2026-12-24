@@ -893,3 +893,5 @@ body.touch-mode.on-title #title-screen { position: fixed; top: 36px; right: 0; b
 body.touch-mode.on-title #title-screen .t-logo { font-size: 30px; }
 body.touch-mode #btn-close-drawer small, body.touch-mode [data-auto] small, body.touch-mode .retry-btn small { display: none; }
 #redeem-code { background: #15111f; color: #fff; border: 2px solid #3a3352; padding: 8px 10px; font: inherit; min-width: 0; }
+
+img[src$='#hd'] { image-rendering: auto; }   /* v0.41: 64칸 아이콘은 부드럽게 줄여요 */

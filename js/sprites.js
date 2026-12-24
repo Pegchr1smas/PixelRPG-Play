@@ -563,6 +563,7 @@ function flashSprite(cv) {
 // 아이템 아이콘
 const iconKey = it => (it.slot === 'weapon' ? 'w_' + (it.wtype || 'sword') : it.slot);
 function itemIcon(it) {
+  if (it.slot === 'weapon' && (it.wtype || 'sword') === 'sword' && typeof swordIcon === 'function') return swordIcon(it);   // v0.41: 64칸 도트 검
   const mat = MATERIALS[it.tier];
   // v0.25.11: 재질마다 다른 그림 (gear.js)
   if (typeof gearIconRows === 'function') {
@@ -580,7 +581,7 @@ function itemIcon(it) {
 const _urlCache = new Map();
 function itemIconURL(it) {
   const cv = itemIcon(it);
-  if (!_urlCache.has(cv)) _urlCache.set(cv, cv.toDataURL());
+  if (!_urlCache.has(cv)) _urlCache.set(cv, cv.toDataURL() + (cv.hd ? '#hd' : ''));
   return _urlCache.get(cv);
 }
 
@@ -730,6 +731,7 @@ const HELD = {
 };
 function heldWeapon(it) {
   const type = it.wtype || 'sword';
+  if (type === 'sword' && typeof heldSword === 'function') return heldSword(it);
   const mat = MATERIALS[it.tier];
   if (typeof gearHeld === 'function') {   // v0.25.11: 재질마다 다른 무기 모양
     const h = gearHeld(type, it.tier);

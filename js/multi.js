@@ -363,10 +363,11 @@ Multi = (() => {
         let ang = w.style === 'shoot' ? 0 : w.style === 'thrust' ? 0.25 : 0.5, ox = 0;
         const sw = +pr.sw || 0;
         if (sw > 0) { if (w.style === 'swing') ang = -2.1 + (1 - Math.pow(1 - sw, 3)) * 4; else if (w.style === 'thrust') { ang = Math.PI / 2; ox = Math.sin(sw * Math.PI) * 16 - 4; } }
+        else if (hw.k === 1) { ang = 0.85; ox = 4; }
         ctx.save();
         ctx.translate(hsx + (face > 0 ? 23 : 9) + ox * face, hsy + 25);
         ctx.scale(face, 1); ctx.rotate(ang);
-        const dw = hw.spr.width * 2, dh = hw.spr.height * 2, x0 = -hw.px * 2, y0 = -hw.py * 2;
+        const hk = hw.k || 2, dw = hw.spr.width * hk, dh = hw.spr.height * hk, x0 = -hw.px * hk, y0 = -hw.py * hk;
         if (it.rarity >= 3 || it.lvl >= 10 || it.tier >= DIVINE_TIER) {
           const gc = colorSprite(hw.spr, it.tier >= INFINITE_TIER ? '#b9a8ff' : it.tier >= DIVINE_TIER ? '#fff4c2' : it.lvl >= 10 && it.rarity < 3 ? '#ffe14d' : RARITIES[it.rarity].color);
           ctx.globalAlpha = (it.tier >= DIVINE_TIER ? 0.75 : 0.5) + Math.sin(T * 6) * 0.2;
