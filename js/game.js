@@ -808,7 +808,8 @@ function drawLevelExtras() {
     ctx.fillStyle = '#7fd34a'; ctx.fillRect(sp.x, GROUND - h - 1, 14, 2);
     if (Math.floor(T * 3) % 2) { ctx.fillStyle = '#ffe14d'; ctx.fillRect(sp.x + 6, GROUND - h - 6, 2, 3); }
   }
-  if (world.sanct) {
+  if (world.sanct && !isRetro()) drawSanctHD(world.sanct);
+  else if (world.sanct) {
     const a = Math.min(1, world.sanct.t);
     ctx.globalAlpha = 0.25 * a; ctx.fillStyle = '#a7f070'; ctx.fillRect(world.sanct.x - 36, GROUND - 40, 72, 40);
     ctx.globalAlpha = 0.8 * a; ctx.fillStyle = '#fff4c2'; ctx.fillRect(world.sanct.x - 36, GROUND - 2, 72, 2);
@@ -2643,6 +2644,7 @@ function drawUlt() {
   ctx.globalAlpha = (U.inf ? 0.55 : U.freeze ? 0.45 : 0.16) * a; ctx.fillStyle = U.inf ? '#120c2e' : U.freeze ? '#2a2a3a' : dv ? '#fff4c2' : rainbow(0, 70); ctx.fillRect(cam, 0, W, H); ctx.globalAlpha = 1;
   for (const f of U.fx) {
     const p = f.t;
+    if (!isRetro() && !gfx.low && drawUltHD(f, p, U)) continue;
     if (f.k === 'crescent') {
       if (p > 0.5) continue;
       drawArc(f.x, GROUND - 46, dv ? 62 : 52, f.dir, Math.min(1, p * 3), col(0), dv ? 7 : 6);
@@ -2827,7 +2829,7 @@ const TOWN_SPOTS = [
   { key: 'museum',  x: 420, name: '박물관장', label: '도감', ov: { y: '#c8a878', g: '#6b4422', G: '#3a2a1a' }, need: 'museumFreed' },
   { key: 'arcane',  x: 498, name: '비전술사', label: '패시브 스킬', ov: { y: '#b25df0', g: '#29366f', G: '#1a1c2c' }, need: () => S.maxStage > 30 || Object.keys((S.passive && S.passive.own) || {}).length > 0 },
   { key: 'tower',   x: 584, name: '차원술사', label: '차원의 탑', ov: { y: '#3ff0e0', g: '#3b5dc9', G: '#29366f' }, need: () => S.maxStage > TOWER_OPEN || S.tower.runs > 0 },
-  { key: 'santa',   x: 660, name: '산타', label: '🎄 크리스마스 선물', spr: 'santa', ov: { r: '#c0392b', w: '#f4f4f4', b: '#1a1c2c' }, need: () => isXmasEvent() },   // v0.39 크리스마스 이벤트
+  { key: 'santa',   x: 684, name: '산타', label: '🎄 크리스마스 선물', spr: 'santa', ov: { r: '#c0392b', w: '#f4f4f4', b: '#1a1c2c' }, need: () => isXmasEvent() },   // v0.39 크리스마스 이벤트
 ];
 const townSpots = () => TOWN_SPOTS.filter(s => !s.need || (typeof s.need === 'function' ? s.need() : S[s.need]));
 function nearSpot(r = 22) {
@@ -2999,6 +3001,7 @@ function update(dt) {
 
 // ===================== 그리기 =====================
 function drawSpr(cv, x, y, scale, flip = false, alpha = 1) {
+  if (cv.hd32) { ctx.save(); ctx.globalAlpha *= alpha; hdBlit(ctx, cv, x, y, scale / 2, flip); ctx.restore(); return; }
   ctx.save();
   ctx.globalAlpha *= alpha;
   if (flip) {
@@ -3113,7 +3116,7 @@ function drawDropItem(d, i) {
   ctx.globalAlpha = 0.5;
   ctx.fillRect(Math.round(d.x - 1), Math.round(d.y + 13 + bob), 18, 3);
   ctx.globalAlpha = 1;
-  { const ic = itemIcon(d.it); if (ic.hd) { ctx.imageSmoothingEnabled = true; ctx.drawImage(ic, d.x - 3, d.y + bob - 5, 21.34, 21.34); ctx.imageSmoothingEnabled = false; } else drawSpr(ic, d.x, d.y + bob, 16 / ic.width); }   // v0.26.2: 24칸 검 아이콘도 같은 크기로
+  { const ic = itemIcon(d.it); if (ic.hd) { ctx.imageSmoothingEnabled = true; { const z = ic.dz || 21.34; ctx.drawImage(ic, d.x + 8 - z / 2, d.y + bob + 16 - z, z, z); } ctx.imageSmoothingEnabled = false; } else drawSpr(ic, d.x, d.y + bob, 16 / ic.width); }   // v0.26.2: 24칸 검 아이콘도 같은 크기로
   if (d.onGround && d.it.rarity >= 1) text(itemName(d.it), Math.round(cx), Math.round(d.y - 12 - (i % 2) * 10 + bob), R.color, 8, 'center');
 }
 
@@ -3301,7 +3304,7 @@ function drawCage() {
   if (c.x > cam + W || c.x + c.w < cam) return;
   c.flash -= 1 / 60;
   const _cspot = TOWN_SPOTS.find(t => t.key === (c.who || 'enchant')) || {};
-  drawSpr(getSprite(_cspot.spr || 'npc', _cspot.ov || {}), c.x - 3, c.y, 2, heroCx() < c.x + 13);
+  drawSpr(npcSpriteOf(_cspot), c.x - 3, c.y, 2, heroCx() < c.x + 13);
   ctx.fillStyle = c.flash > 0 ? '#ffffff' : '#1a1c2c';
   ctx.fillRect(c.x - 1, c.y - 1, c.w + 2, 3); ctx.fillRect(c.x - 1, GROUND - 2, c.w + 2, 2);
   for (let x = c.x; x <= c.x + c.w; x += 5) { ctx.fillStyle = '#1a1c2c'; ctx.fillRect(x - 1, c.y, 3, c.h); ctx.fillStyle = c.flash > 0 ? '#ffffff' : '#94b0c2'; ctx.fillRect(x, c.y, 1, c.h); }
@@ -3376,8 +3379,7 @@ function drawInfOrbits(cx, cy, stage) {
   ctx.restore();
 }
 function drawHero() {
-  const walking = hero.walkT > 0 && Math.floor(hero.walkT * 8) % 2 === 1;
-  const hs = heroSprite(S.eq, walking, S.look);
+  const hs = heroSprite(S.eq, hero.walkT > 0 ? Math.floor(hero.walkT * (hero.running ? 13 : 9)) % 4 : 0, S.look), hd = !isRetro();
   const hsx = Math.round(heroCx() - 16), hsy = Math.round(hero.y + hero.h - 32);
   const flip = hero.face < 0;
   for (const g of ghosts) drawSpr(colorSprite(hs, g.color || '#73eff7'), g.x + hero.w / 2 - 16, g.y + hero.h - 32, 2, g.face < 0, g.life * 2);
@@ -3389,14 +3391,15 @@ function drawHero() {
     ctx.translate(heroCx(), hero.y + hero.h - 12);
     ctx.rotate(p * Math.PI * 2 * hero.roll.dir);
     ctx.scale(flip ? -1 : 1, 1);
-    ctx.drawImage(hs, -16, -20, 32, 32);
+    if (hs.hd32) hdBlit(ctx, hs, -16, -20); else ctx.drawImage(hs, -16, -20, 32, 32);
     ctx.restore();
     return;
   }
   if (!ultFx && hero.inv > 0 && hero.inv < 0.7 && Math.floor(hero.inv * 16) % 2 === 0) return;
   const dvn = divineCount(S.eq);
   const infW = S.eq.weapon && S.eq.weapon.tier >= INFINITE_TIER && !TR;
-  if (S.eq.armor && S.eq.armor.tier >= DIVINE_TIER) drawWings(heroCx(), hsy, hero.face, dvn >= 5, 1, infW);
+  if (hd) { if (S.eq.armor) drawHeroBack(S.eq.armor.tier, heroCx(), hsy, hero.face, 1, infW); }
+  else if (S.eq.armor && S.eq.armor.tier >= DIVINE_TIER) drawWings(heroCx(), hsy, hero.face, dvn >= 5, 1, infW);
   // 아우라: 장착 장비 중 가장 높은 등급 색으로 테두리 빛
   if (auraR >= 2) {
     const glow = colorSprite(hs, RARITIES[auraR].color);
@@ -3405,7 +3408,7 @@ function drawHero() {
   }
   drawSpr(hero.inv > 0.65 && !ultFx ? flashSprite(hs) : hs, hsx, hsy, 2, flip);
   drawCostume(hsx, hsy, flip);
-  if (S.eq.helmet && S.eq.helmet.tier >= DIVINE_TIER) drawHalo(heroCx(), hsy, 1, infW);
+  if (S.eq.helmet && S.eq.helmet.tier >= DIVINE_TIER) (hd ? drawHaloHD : drawHalo)(heroCx(), hsy, 1, infW);
   if (hero.shield > 0) { ctx.globalAlpha = 0.35 + Math.sin(T * 6) * 0.15; ctx.strokeStyle = '#fff4c2'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(heroCx(), hero.y + 14, 13, 18, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
   drawWeapon(hsx, hsy);
   if (infW) drawInfOrbits(heroCx(), hero.y + 14, infStage(S.eq.weapon.lvl));   // v0.34: 무한 무기 위성 아우라
@@ -3452,7 +3455,10 @@ function drawWeapon(hsx, hsy) {
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(gc, x0 + dx, y0 + dy, dw, dh);
     ctx.globalAlpha = 1;
   }
+  const swFx = hw.k === 1 && !gfx.low;
+  if (swFx) drawSwordFx(ctx, it, hw.py - 4, 0, false);
   ctx.drawImage(hw.spr, x0, y0, dw, dh);
+  if (swFx) drawSwordFx(ctx, it, hw.py - 4);
   ctx.restore();
   if (it.ench && Math.random() < 0.1 + it.ench.lv * 0.1) {
     const L = rand(4, hw.py * hk), E = ENCHANTS[it.ench.k];
@@ -3464,6 +3470,7 @@ function drawWeapon(hsx, hsy) {
 }
 
 function drawEffects() {
+  if (!isRetro() && !gfx.low) { drawEffectsHD(); return; }   // v0.42: 새 이펙트
   // 베기 궤적: 무기 등급이 희귀 이상이면 등급 색
   if (hero.swing > 0 && hero.swingMult > 0 && hero.swingStyle === 'swing') {
     const prog = 1 - hero.swing / hero.swingDur;
@@ -3572,7 +3579,7 @@ function draw() {
 
   const ri = regionIndex(S.stage);
   const reg = REGIONS[ri];
-  if (scene === 'town' || scene === 'title') { ctx.drawImage(getTownSky(W, H, GROUND), 0, 0); ctx.drawImage(getTownStreet(TOWN_W, H, GROUND), -cam, 0); }
+  if (scene === 'town' || scene === 'title') { ctx.drawImage(getTownSky(W, H, GROUND), 0, 0); if (isRetro()) ctx.drawImage(getTownStreet(TOWN_W, H, GROUND), -cam, 0); else { ctx.drawImage(town32(TOWN_W, H, GROUND).cv, -cam, 0); ctx.save(); ctx.translate(-cam, 0); drawTownLife(GROUND); ctx.restore(); } }
   else {
     drawBackground(ctx, ri, cam, W, H, GROUND, T, gfx.low);   // v0.40: 하늘·구름·언덕·땅이 층마다 다른 속도로 (원근감)
   }
@@ -3600,7 +3607,7 @@ function draw() {
         else ctx.drawImage(im, Math.round(s.x + 16 - Wd / 2), dy, Wd, TH);
         ctx.restore();
       } else {
-        drawSpr(getSprite(s.spr || 'npc', s.ov), s.x, GROUND - 32 + wob, 2, heroCx() < s.x + 16);
+        drawSpr(npcSpriteOf(s), s.x, GROUND - 32 + (isRetro() ? wob : 0), 2, heroCx() < s.x + 16);
       }
       text(s.name, s.x + 16, GROUND - 46, access[s.key] ? '#ffe14d' : '#ffffff', 8, 'center');
     }
@@ -4228,7 +4235,7 @@ function renderSettings() {
       <div class="set-row"><button class="ghost small" id="btn-story-intro">시작 스토리 다시 보기</button><button class="ghost small" id="btn-story-end" ${S.trueEnding ? '' : 'disabled title="100스테이지를 깨면 볼 수 있어요"'}>엔딩 다시 보기${S.trueEnding ? '' : ' 🔒'}</button></div></section>
     <section><h4>🎨 그래픽 팩</h4>
       <div class="set-row"><button class="small ${isRetro() ? 'ghost' : ''}" data-tex="new">뉴 (새 그래픽)</button><button class="small ${isRetro() ? '' : 'ghost'}" data-tex="retro">레트로 (옛날 그래픽)</button></div>
-      <p class="tip">검과 배경 그림이 바뀌어요. 능력치는 똑같고, 이 기기에만 저장돼요.</p></section>
+      <p class="tip">캐릭터·장비·마을·스킬·배경 그림이 모두 바뀌어요. 능력치는 똑같고, 이 기기에만 저장돼요.</p></section>
     <section><h4>🎁 쿠폰 코드</h4>
       <div class="set-row"><input type="text" id="redeem-code" placeholder="코드 입력" maxlength="24" autocomplete="off" style="flex:1"><button class="small" id="btn-redeem">입력</button></div>
       <p class="hint">광고·공지의 코드를 입력하면 보상을 받아요 (코드당 1회).</p></section>
@@ -5437,14 +5444,14 @@ try { if (localStorage.getItem('prpg-ctrl') && localStorage.getItem('prpg-seen-v
 // ===================== v0.10: 외형 =====================
 function lookEditorHTML(look, prevId) {
   const lockedHc = i => i >= 8 && !(S && S.tower && S.tower.cos && S.tower.cos[i]);
-  return `<canvas class="look-prev" id="${prevId}" width="64" height="64"></canvas><div class="look-parts">${LOOK_PARTS.map(P => `<div class="look-row"><span>${P.name}</span>${P.list.map((v, i) => P.k === 'hc' && lockedHc(i) ? '' :
+  return `<canvas class="look-prev" id="${prevId}" width="80" height="80"></canvas><div class="look-parts">${LOOK_PARTS.map(P => `<div class="look-row"><span>${P.name}</span>${P.list.map((v, i) => P.k === 'hc' && lockedHc(i) ? '' :
     P.color ? `<button class="swatch ${look[P.k] === i ? 'sel' : ''}" data-lk="${P.k}" data-lv="${i}" style="background:${v}" title="${P.name} ${i + 1}"></button>`
       : `<button class="ghost small look-opt ${look[P.k] === i ? 'sel' : ''}" data-lk="${P.k}" data-lv="${i}">${v}</button>`).join('')}</div>`).join('')}</div>`;
 }
 function drawLookPreview(id, look) {
   const cv = $(id); if (!cv) return;
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 64, 64);
-  g.drawImage(heroSprite({}, false, look), 0, 0, 64, 64);
+  const pv = heroSprite({}, false, look); if (pv.hd32) g.drawImage(pv, 10, 3, 40, 40, 0, 0, 80, 80); else g.drawImage(pv, 0, 0, 80, 80);
 }
 function openLook() {
   $('look-body').innerHTML = `<div class="look-wrap">${lookEditorHTML(S.look, 'look-prev-game')}</div><p class="hint">투구를 쓰면 머리는 일부만 보여요. 멀티에서도 친구에게 그대로 보여요.</p>`;
@@ -5674,7 +5681,7 @@ const ALLY_EQ = { helmet: { tier: 2, rarity: 3 }, armor: { tier: 2, rarity: 3 },
 const ALLY_LOOK = { hs: 0, hc: 2, sc: 0, ec: 0, cc: 1 };
 function drawAlly() {
   if (!ally) return;
-  const hs = heroSprite(ALLY_EQ, ally.walk > 0 && Math.floor(T * 8) % 2 === 1, ALLY_LOOK);
+  const hs = heroSprite(ALLY_EQ, ally.walk > 0 ? Math.floor(T * 9) % 4 : 0, ALLY_LOOK);
   const x = Math.round(ally.x - 9), y = Math.round(ally.y - 4);
   shadow(ally.x + 7, 16, ally.y + 28);
   if (ally.taunt > 0) { ctx.globalAlpha = 0.3 + Math.sin(T * 10) * 0.15; ctx.fillStyle = '#ffd86b'; ctx.fillRect(ally.x - 6, ally.y - 4, 26, 34); ctx.globalAlpha = 1; }

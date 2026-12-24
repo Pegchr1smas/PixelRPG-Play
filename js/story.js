@@ -18,16 +18,17 @@ const Story = (() => {
   // ---------- 그리기 도우미 ----------
   function spr(img, x, y, s = 2, flip = false, a = 1) {
     if (!img) return;
+    if (img.hd32) { x -= 7 * s; y -= 4.5 * s; s /= 2; }
     g.save(); g.globalAlpha *= a;
     if (flip) { g.translate(Math.round(x + img.width * s), Math.round(y)); g.scale(-1, 1); g.drawImage(img, 0, 0, img.width * s, img.height * s); }
     else g.drawImage(img, Math.round(x), Math.round(y), img.width * s, img.height * s);
     g.restore();
   }
   const hero = () => heroSprite(S.eq, false, S.look);
-  const npc = key => { const s = TOWN_SPOTS.find(s => s.key === key) || {}; return getSprite(s.spr || 'npc', s.ov || {}); };
+  const npc = key => { const s = TOWN_SPOTS.find(s => s.key === key) || {}; return npcSpriteOf(s); };
   const paladin = () => heroSprite(ALLY_EQ, false, ALLY_LOOK);
   function bgRegion(ri) { g.drawImage(getBackground(ri, SW, SH, SG), 0, 0); }
-  function bgTown() { g.drawImage(getTownBackground(SW, SH, SG), 0, 0); }
+  function bgTown() { if (!isRetro()) { g.drawImage(getTownSky(SW, SH, SG), 0, 0); g.drawImage(town32(TOWN_W, SH, SG).cv, -40, 0); return; } g.drawImage(getTownBackground(SW, SH, SG), 0, 0); }
   function bgGrad(top, bot) { const gr = g.createLinearGradient(0, 0, 0, SH); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(0, 0, SW, SH); }
   function stars(n, col, seed = 7) {
     let r = seed;

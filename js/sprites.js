@@ -549,7 +549,7 @@ const _flashCache = new WeakMap();
 function flashSprite(cv) {
   if (!_flashCache.has(cv)) {
     const f = document.createElement('canvas');
-    f.width = cv.width; f.height = cv.height;
+    f.width = cv.width; f.height = cv.height; f.hd32 = cv.hd32;
     const g = f.getContext('2d');
     g.drawImage(cv, 0, 0);
     g.globalCompositeOperation = 'source-in';
@@ -563,6 +563,7 @@ function flashSprite(cv) {
 // 아이템 아이콘
 const iconKey = it => (it.slot === 'weapon' ? 'w_' + (it.wtype || 'sword') : it.slot);
 function itemIcon(it) {
+  if (it.slot !== 'weapon' && !isRetro()) return gearIconHD(it);   // v0.42: 새 방어구 아이콘
   if (it.slot === 'weapon' && (it.wtype || 'sword') === 'sword' && typeof swordIcon === 'function' && !isRetro()) return swordIcon(it);   // v0.41: 64칸 도트 검
   const mat = MATERIALS[it.tier];
   // v0.25.11: 재질마다 다른 그림 (gear.js)
@@ -592,7 +593,7 @@ function colorSprite(cv, color) {
   if (!m) { m = new Map(); _colorCache.set(cv, m); }
   if (!m.has(color)) {
     const f = document.createElement('canvas');
-    f.width = cv.width; f.height = cv.height;
+    f.width = cv.width; f.height = cv.height; f.hd32 = cv.hd32;
     const g = f.getContext('2d');
     g.drawImage(cv, 0, 0);
     g.globalCompositeOperation = 'source-in';
@@ -685,6 +686,8 @@ function lookPalette(look) {
 }
 const _heroCache = new Map();
 function heroSprite(eq, walking, look) {
+  if (!isRetro()) return heroHD(eq, walking, look);   // v0.42: 32칸 새 캐릭터
+  if (typeof walking === 'number') walking = walking % 2 === 1;
   const rb = ['helmet', 'armor', 'gloves', 'boots'].some(k => eq[k] && (eq[k].tier === AWAKEN_TIER || eq[k].rarity === MYTH));
   const L = look || defaultLook();
   const key = ['helmet', 'armor', 'gloves', 'boots'].map(k => eq[k] ? eq[k].tier + ':' + eq[k].rarity : '-').join('|') + (walking ? 'w' : '') + (rb ? '~' + (Math.floor(performance.now() / 120) % 12) : '') + '#' + [L.sex, L.hs, L.hc, L.sc, L.ec, L.cc].join(',');

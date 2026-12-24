@@ -345,14 +345,15 @@ Multi = (() => {
       const eq = {};
       for (const k of ['helmet', 'armor', 'gloves', 'boots']) if (Array.isArray(lk[k])) eq[k] = { tier: clamp(+lk[k][0] || 0, 0, MAX_TIER), rarity: clamp(+lk[k][1] || 0, 0, RARITIES.length - 1) };
       const lo = Array.isArray(pr.lo) ? { hs: +pr.lo[0] || 0, hc: +pr.lo[1] || 0, sc: +pr.lo[2] || 0, ec: +pr.lo[3] || 0, cc: +pr.lo[4] || 0, sex: +pr.lo[5] || 0 } : null;
-      const hs = heroSprite(eq, pr.wk && Math.floor(T * 8) % 2 === 1, lo);
+      const hs = heroSprite(eq, pr.wk ? Math.floor(T * 9) % 4 : 0, lo), hd = !isRetro();
       const face = pr.f < 0 ? -1 : 1;
       const hsx = Math.round(s.x + 7 - 16), hsy = Math.round(s.y + 28 - 32);
       shadow(s.x + 7, 18, s.y + 28);
       const peq = Object.assign({}, eq, Array.isArray(lk.weapon) ? { weapon: { tier: +lk.weapon[0] || 0 } } : {});
-      if (eq.armor && eq.armor.tier >= DIVINE_TIER) drawWings(s.x + 7, hsy, face, divineCount(peq) >= 5, pr.dd ? 0.35 : 0.9, (peq.weapon && peq.weapon.tier >= INFINITE_TIER));
+      if (hd) { if (eq.armor) drawHeroBack(eq.armor.tier, s.x + 7, hsy, face, pr.dd ? 0.35 : 0.9, peq.weapon && peq.weapon.tier >= INFINITE_TIER, 1.7); }
+      else if (eq.armor && eq.armor.tier >= DIVINE_TIER) drawWings(s.x + 7, hsy, face, divineCount(peq) >= 5, pr.dd ? 0.35 : 0.9, (peq.weapon && peq.weapon.tier >= INFINITE_TIER));
       drawSpr(hs, hsx, hsy, 2, face < 0, pr.dd ? 0.35 : 0.92);
-      if (eq.helmet && eq.helmet.tier >= DIVINE_TIER) drawHalo(s.x + 7, hsy, pr.dd ? 0.35 : 1, (peq.weapon && peq.weapon.tier >= INFINITE_TIER));
+      if (eq.helmet && eq.helmet.tier >= DIVINE_TIER) (hd ? drawHaloHD : drawHalo)(s.x + 7, hsy, pr.dd ? 0.35 : 1, (peq.weapon && peq.weapon.tier >= INFINITE_TIER));
       // v0.34: 무한 무기 위성 아우라
       if (peq.weapon && peq.weapon.tier >= INFINITE_TIER && !pr.dd && typeof drawInfOrbits === 'function') drawInfOrbits(s.x + 7, s.y + 14, infStage(+lk.weapon[4] || 0));
       // 무기 (글로우·인챈트·강화 이펙트까지 내 캐릭터와 똑같이)
@@ -374,7 +375,9 @@ Multi = (() => {
           for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(gc, x0 + dx, y0 + dy, dw, dh);
           ctx.globalAlpha = 1;
         }
+        if (hw.k === 1 && !gfx.low) drawSwordFx(ctx, it, hw.py - 4, 2.3, false);
         ctx.drawImage(hw.spr, x0, y0, dw, dh);
+        if (hw.k === 1 && !gfx.low) drawSwordFx(ctx, it, hw.py - 4, 2.3);
         ctx.restore();
         // 인챈트 입자 + 고강화 반짝임
         const handX = s.x + 7 + (face > 0 ? 9 : -9), handY = s.y + 25;
