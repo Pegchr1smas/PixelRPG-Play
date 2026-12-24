@@ -70,7 +70,7 @@ function drawVillagers(op, on, G) {
 // ---------- 건물 ----------
 const _town32 = new Map();
 // v0.45: 구출하기 전 건물은 폐허예요. open = 문을 연 곳 이름들 (null이면 전부)
-const townOpen = () => { if (!S || !S.inv) return null; const o = townSpots().map(s => s.key); return o; };
+const townOpen = () => { if (!S || !S.inv) return null; if (RB) return RB.done ? RB.base.concat(RB.q[RB.i]) : RB.base; const o = townSpots().map(s => s.key); return o; };
 function town32(TW, H, G, open = null) {
   const KEY = TW + ':' + (open ? ['smith', 'enchant', 'trainer', 'paladin', 'museum', 'arcane', 'tower'].map(k => (open.includes(k) ? 1 : 0)).join('') : 'all');
   if (_town32.has(KEY)) return _town32.get(KEY);
@@ -171,6 +171,7 @@ function town32(TW, H, G, open = null) {
 }
 // 움직이는 것: 굴뚝 연기, 화로 불빛, 창문·가로등 빛, 차원의 문
 function drawTownLife(G) {
+  drawRebuild(G);
   const op = scene === 'town' ? townOpen() : null, o = town32(TOWN_W, H, G, op), on = (x, m = 40) => x > cam - m && x < cam + W + m;
   const glow = (x, y, r, c, a) => { const gr = ctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, c + '00'); ctx.globalAlpha = a; ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; };
   for (const [x, y] of o.smoke) if (on(x)) for (let i = 0; i < 6; i++) { const p = (T * 0.22 + i / 6) % 1, r = 1 + Math.round(p * 4); ctx.globalAlpha = 0.55 * (1 - p); ctx.fillStyle = i % 2 ? '#f4ece4' : '#d8ccc8'; const px = Math.round(x + p * 16 + Math.sin(p * 7 + i) * 3), py = Math.round(y - p * 34); ctx.fillRect(px - r, py - r + 1, r * 2, r * 2 - 2); ctx.fillRect(px - r + 1, py - r, r * 2 - 2, r * 2); } ctx.globalAlpha = 1;

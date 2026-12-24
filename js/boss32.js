@@ -137,7 +137,10 @@ function bossFx(m, cx, by, front) {
 }
 function drawBossHD(m, flashing, alpha, sq) {
   const v = m.phase2 ? 'p2' : m.enraged ? 'rage' : 'n', nv = v === 'p2' && m.name !== '창조신의 그림자' ? 'rage' : v, fly = m.ty.fly, slow = m.name === '킹 슬라임' ? 2.6 : 1.7, p = !m.dead && m.tele > 0 ? 2 : Math.sin(T * slow * 2 + m.x * 0.01) > 0 ? 0 : 1, fp = !m.dead && fly && p !== 2 ? Math.floor(T * 5) % 2 : p, im = boss32(m.name, fp, nv); if (!im) return false;
+  if (m.dead && m.fell) return true;
   const big = m.hiddenBoss ? 1.18 : 1, sxm = (1 + 0.14 * sq) * big, sym = (1 - 0.1 * sq) * big, cx = m.x + m.w / 2 + (m.tele > 0 && !m.dead ? Math.round(Math.sin(T * 60) * 1.2) : 0), by = (fly ? clamp(m.y + m.h / 2 + 52, 122, GROUND + 1) : m.y + m.h + 1) + (m.dead ? m.deadT * 18 : 0) + (fly ? Math.round(Math.sin(T * 2.2) * 3) - 4 : 0), dw = Math.round(BW * sxm), dh = Math.round(BH * sym), dx = Math.round(cx - BCX * sxm), dy = Math.round(by - BCY * sym);
+  if (m.dead) { m.fell = 1; startBossFall(m, cx, by, nv); return true; }
+  if (!m.awake && m.intro > 0) { bossIntroHD(m, im, cx, by); return true; }
   ctx.save(); ctx.globalAlpha = alpha; if (!m.dead) { ctx.globalAlpha = alpha * 0.32; ctx.fillStyle = '#0a0612'; ctx.beginPath(); ctx.ellipse(Math.round(cx), GROUND + 1, fly ? 24 : 36, 4, 0, 0, 7); ctx.fill(); ctx.globalAlpha = alpha; bossFx(m, cx, by, false); }
   const blit = (pic, ox = 0, oy = 0) => { ctx.save(); if (m.face < 0) { ctx.translate(Math.round(cx * 2) - dx + ox, dy + oy); ctx.scale(-1, 1); } else ctx.translate(dx + ox, dy + oy); ctx.drawImage(pic, 0, 0, dw, dh); ctx.restore(); };
   if (!m.dead && (m.enraged || m.phase2 || m.tele > 0)) { const col = m.tele > 0 ? '#ffffff' : m.phase2 ? '#ffe14d' : '#ff3a4a', g = colorSprite(im, col); ctx.globalAlpha = alpha * ((m.tele > 0 ? 0.6 : 0.3) + Math.sin(T * 8) * 0.12); for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) blit(g, a, b); ctx.globalAlpha = alpha; }

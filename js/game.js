@@ -214,6 +214,12 @@ const Sound = (() => {
     heal() { arp([523, 659, 784, 1047], 0.08, 'triangle', 0.2, 0.15); },
     chest() { arp([392, 523, 659, 784, 1047], 0.05, 'square', 0.14, 0.12); },
     talk() { arp([660, 880], 0.07, 'square', 0.12, 0.08); },
+    hammer() { tone(180 + Math.random() * 60, 0.05, 'square', 0.14, 0.6); noise(0.05, 0.2, 2600); tone(900 + Math.random() * 300, 0.06, 'triangle', 0.08, 0.7); },
+    chain() { for (let i = 0; i < 3; i++) tone(1500 + Math.random() * 900, 0.05, 'square', 0.05, 0.8, i * 0.035); noise(0.07, 0.12, 4200); },
+    slam() { tone(70, 0.4, 'sine', 0.4, 0.4); noise(0.28, 0.35, 500); }, rumble() { noise(0.8, 0.22, 180); tone(48, 0.8, 'sawtooth', 0.12, 1.3); },
+    shatter() { noise(0.3, 0.32, 3200); for (let i = 0; i < 5; i++) tone(700 + Math.random() * 1500, 0.12, 'triangle', 0.08, 0.6, i * 0.04); }, splat() { tone(240, 0.16, 'sine', 0.25, 0.35); noise(0.12, 0.18, 900); },
+    roar() { tone(110, 0.6, 'sawtooth', 0.2, 0.55); tone(82, 0.7, 'square', 0.12, 0.6); noise(0.5, 0.2, 700); }, wind() { noise(0.9, 0.16, 1400); noise(0.5, 0.1, 2600); },
+    warp() { tone(220, 0.7, 'sine', 0.18, 3.2); tone(330, 0.6, 'triangle', 0.09, 2.4, 0.08); }, eerie() { tone(196, 0.9, 'sine', 0.14, 0.92); tone(207, 0.9, 'sine', 0.12, 0.94); }, holy() { arp([523, 659, 784, 1047], 0.09); },
     enhOk() { arp([523, 659, 784, 1047, 1319], 0.06); },
     enhFail() { tone(300, 0.15, 'square', 0.2, 0.5); tone(200, 0.3, 'square', 0.2, 0.5, 0.15); },
     anvil() { tone(1800, 0.08, 'square', 0.14, 0.7); noise(0.06, 0.25, 4000); },
@@ -1017,9 +1023,10 @@ function enterTown(first = false) {
   resetWorld();
   hero.x = 30; hero.y = GROUND - hero.h; hero.dead = false; hero.safeX = 30;
   hero.hp = stats.hp;
-  spawnDummy();
+  spawnDummy(); bossFalls = [];
   Sound.setTrack('town');
   banner = { text: '마을', sub: first ? (isTouchUi() ? '상인 앞에서 대화 버튼, 오른쪽 포탈로 출발' : '상인 앞에서 E키, 오른쪽 포탈로 출발') : '체력이 회복됐어요', life: 2, max: 2, color: '#ffe14d' };
+  startRebuild();
   uiDirty = true;
   saveState();
 }
@@ -1061,7 +1068,7 @@ function enterBoss() {
   hero.x = 30; hero.y = GROUND - hero.h; hero.face = 1;
   const reg = REGIONS[regionIndex(S.stage)];
   const m = spawnMonster(reg.boss, { x: 236, plat: null }, true);
-  m.intro = 1.4; m.face = -1;
+  { const met = S.bossMet || (S.bossMet = {}); m.intro = met[m.name] ? 1.5 : 2.6; met[m.name] = 1; } m.face = -1;   // v0.47: 처음 만나는 보스는 등장 장면을 길게
   world.hasBoss = true; world.total = 0;
   if (willNow()) toast(`도전 의지 ${willN}단계! 공격력 +${Math.round(willN * WILL_ATK * 100)}% · 받는 피해 -${Math.round(willN * WILL_DEF * 100)}%`, '#ffb35a');
   Sound.setTrack('b' + regionIndex(S.stage)); sfx.bossIntro();
@@ -2868,6 +2875,7 @@ function updateAmbient(dt) {
 function update(dt) {
   T += dt;
   if (scene === 'title') return;
+  if (updateRebuild(dt)) { updateTouchUi(); return; }   // v0.47: 건물 고치는 장면
   { const fc = gfx.low ? 30 : 70; if (floaters.length > fc) floaters.splice(0, floaters.length - fc); }
   S.stat.playT = (S.stat.playT || 0) + dt;
   if (!TR) for (const k of ['atk', 'def', 'luck', 'spd']) { const b = S.buff[k]; if (b && b.t > 0) { b.t -= dt; if (b.t <= 0) { delete S.buff[k]; toast(`${({ atk: '힘', def: '방어', luck: '운', spd: '신속' })[k]} 물약 효과가 끝났어요`, '#8a82a6'); uiDirty = true; } } }
@@ -3564,6 +3572,7 @@ function draw() {
     ctx.fillStyle = '#1a1c2c'; ctx.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 1, 5, 5);
     ctx.fillStyle = Math.floor(T * 8 + c.x) % 2 ? '#ffcd75' : '#ffe9a0'; ctx.fillRect(Math.round(c.x), Math.round(c.y), 3, 3);
   }
+  drawBossFalls();
   for (const m of world.mons) {
     if (m.pvp) continue;   // 결투 상대는 멀티 그림으로 그려요
     if (m.x > cam + W + 40 || m.x + m.w < cam - 40) continue;
@@ -5973,7 +5982,7 @@ function enterTrial(key) {
   const m = spawnMonster(def, { x: 236, plat: null }, true);
   const st = monsterStats(tr.tStage, true);
   m.maxHp = m.hp = st.hp * MON_TYPES[def.type].hpM * (lv >= 3 ? 1.8 : 1.2); m.atk = st.atk * (lv >= 3 ? 1.15 : 1); m.def = st.def; m.gold = 0;
-  m.trialGuard = true; m.intro = 1.4; m.face = -1; m.final = lv >= 2;
+  m.trialGuard = true; m.intro = 1.9; m.face = -1; m.final = lv >= 2;
   world.hasBoss = true; world.total = 0;
   Sound.setTrack('boss'); sfx.boss();
   banner = { text: `${lv}차 각성 시련`, sub: `${def.name} · ${TRIAL_TIME}초 안에 쓰러뜨리세요!`, life: 2.4, max: 2.4, color: '#ffe14d' };

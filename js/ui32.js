@@ -44,6 +44,8 @@ let _face = null;
 function drawFace(x, y, s) { _face = heroSprite(S.eq, 0, S.look); if (!_face) return; ctx.save(); ctx.beginPath(); ctx.rect(x, y, s, s); ctx.clip(); _pxR('#3a5a72', x, y, s, s); _pxR('#4a7490', x, y, s, s * 0.45); ctx.drawImage(_face, HD_X - 11, HD_Y - 5, 22, 22, x, y, s, s); ctx.restore(); }
 function drawHUDHD() {
   if (scene === 'title') return;
+  if (RB) { drawRebuildHud(); return; }
+  if (scene === 'boss' && drawBossCard()) return;
   const RW = W - hudCut(), combat = inCombat(), hide = hero.y < 50 && hero.x - cam < 120 && combat; if (hide) ctx.globalAlpha = 0.35;
   // 내 정보
   plate(4, 4, 108, 33); drawFace(7, 7, 24); _pxR(UC.brass, 6, 6, 26, 1); _pxR(UC.brass, 6, 31, 26, 1); _pxR(UC.brass, 6, 6, 1, 26); _pxR(UC.brass, 31, 6, 1, 26);
